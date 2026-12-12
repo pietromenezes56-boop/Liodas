@@ -39,3 +39,6 @@ ipch/
 
 # macOS
 .DS_Store
+
+# Windows nul artifact from bash redirects
+/nul

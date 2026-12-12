@@ -8,6 +8,7 @@
 #include "repl.wren.inc"
 #include "scheduler.wren.inc"
 #include "timer.wren.inc"
+#include "worker.wren.inc"
 
 extern void directoryList(WrenVM* vm);
 extern void directoryCreate(WrenVM* vm);
@@ -53,6 +54,14 @@ extern void stdinReadStop(WrenVM* vm);
 extern void stdoutFlush(WrenVM* vm);
 extern void schedulerCaptureMethods(WrenVM* vm);
 extern void timerStartTimer(WrenVM* vm);
+extern void workerAllocate(WrenVM* vm);
+extern void workerFinalize(void* data);
+extern void workerSpawn(WrenVM* vm);
+extern void workerSpawnFile(WrenVM* vm);
+extern void workerSend(WrenVM* vm);
+extern void workerRecv(WrenVM* vm);
+extern void workerSendMessage(WrenVM* vm);
+extern void workerRecvMessage(WrenVM* vm);
 
 // The maximum number of foreign methods a single class defines. Ideally, we
 // would use variable-length arrays for each class in the table below, but
@@ -192,6 +201,18 @@ static ModuleRegistry modules[] =
   MODULE(timer)
     CLASS(Timer)
       STATIC_METHOD("startTimer_(_,_)", timerStartTimer)
+    END_CLASS
+  END_MODULE
+  MODULE(worker)
+    CLASS(Worker)
+      ALLOCATE(workerAllocate)
+      FINALIZE(workerFinalize)
+      STATIC_METHOD("spawn_(_)", workerSpawn)
+      STATIC_METHOD("spawnFile_(_)", workerSpawnFile)
+      METHOD("send_(_)", workerSend)
+      METHOD("recv_()", workerRecv)
+      STATIC_METHOD("sendMessage_(_)", workerSendMessage)
+      STATIC_METHOD("recvMessage_()", workerRecvMessage)
     END_CLASS
   END_MODULE
 
