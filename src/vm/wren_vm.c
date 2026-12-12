@@ -951,6 +951,13 @@ static WrenInterpretResult runInterpreter(WrenVM* vm, register ObjFiber* fiber)
 
     CASE_CODE(POP):   DROP(); DISPATCH();
     CASE_CODE(DUP):   PUSH(PEEK()); DISPATCH();
+    CASE_CODE(SWAP): {
+      Value top = POP();
+      Value second = POP();
+      PUSH(top);
+      PUSH(second);
+      DISPATCH();
+    }
     CASE_CODE(NULL):  PUSH(NULL_VAL); DISPATCH();
     CASE_CODE(FALSE): PUSH(FALSE_VAL); DISPATCH();
     CASE_CODE(TRUE):  PUSH(TRUE_VAL); DISPATCH();

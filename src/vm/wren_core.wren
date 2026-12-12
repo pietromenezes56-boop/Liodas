@@ -30,6 +30,31 @@ class Sequence {
     return false
   }
 
+  // Python-style conveniences.
+  sum {
+    var result = 0
+    for (element in this) {
+      result = result + element
+    }
+    return result
+  }
+
+  min {
+    var result = null
+    for (element in this) {
+      if (result == null || element < result) result = element
+    }
+    return result
+  }
+
+  max {
+    var result = null
+    for (element in this) {
+      if (result == null || element > result) result = element
+    }
+    return result
+  }
+
   count {
     var result = 0
     for (element in this) {
@@ -184,6 +209,13 @@ class WhereSequence is Sequence {
 class String is Sequence {
   bytes { StringByteSequence.new(this) }
   codePoints { StringCodePointSequence.new(this) }
+
+  // Overrides Sequence.contains: `sub in str` checks for a substring,
+  // not a single character.
+  contains(substring) { indexOf(substring) != -1 }
+
+  strip() { trim() }
+  strip(chars) { trim(chars) }
 
   split(delimiter) {
     if (!(delimiter is String) || delimiter.isEmpty) {
@@ -384,6 +416,9 @@ class List is Sequence {
 class Map is Sequence {
   keys { MapKeySequence.new(this) }
   values { MapValueSequence.new(this) }
+
+  // `key in map` checks for key presence.
+  contains(key) { containsKey(key) }
 
   toString {
     var first = true

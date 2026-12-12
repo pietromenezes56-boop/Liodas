@@ -112,6 +112,10 @@ typedef enum
   TOKEN_CONST,
   TOKEN_WHILE,
   TOKEN_FN,
+  TOKEN_ELIF,
+  TOKEN_PASS,
+  TOKEN_REPEAT,
+  TOKEN_UNTIL,
 
   TOKEN_FIELD,
   TOKEN_STATIC_FIELD,
@@ -263,6 +267,12 @@ typedef struct sLoop
 
   // The loop enclosing this one, or NULL if this is the outermost loop.
   struct sLoop* enclosing;
+
+  // True for `repeat` loops, whose condition is evaluated at the bottom.
+  // `continue` in such a loop must jump forward to the condition, so it is
+  // emitted as a CODE_CONTINUE placeholder patched once the condition's
+  // position is known.
+  bool isRepeat;
 } Loop;
 
 // The different signature syntaxes for different kinds of methods.
@@ -401,6 +411,17 @@ struct sCompiler
   int numAttributes;
   // Attributes for the next class or method.
   ObjMap* attributes;
+
+  // Default parameter values (`foo(a, b = 10)`). Only used while compiling a
+  // method or constructor signature. For each parameter at position
+  // >= firstDefaultParam, defaultExprs holds an ObjFn thunk that evaluates
+  // the default expression when invoked with zero arguments. Default
+  // expressions may not capture enclosing-function locals (upvalues), so the
+  // thunks always close over zero variables and wrappers can recreate them
+  // anywhere.
+  ObjFn* defaultExprs[MAX_PARAMETERS];
+  int numDefaultExprs;
+  int firstDefaultParam;
 };
 
 // Describes where a variable is declared.
@@ -569,6 +590,8 @@ static void initCompiler(Compiler* compiler, Parser* parser, Compiler* parent,
   compiler->hasReturnType = false;
   compiler->returnTypeName = NULL;
   compiler->returnTypeLength = 0;
+  compiler->numDefaultExprs = 0;
+  compiler->firstDefaultParam = -1;
   
   // Initialize these to NULL before allocating in case a GC gets triggered in
   // the middle of initializing the compiler.
@@ -657,6 +680,19 @@ static Keyword keywords[] =
   {"while",     5, TOKEN_WHILE},
   {"fn",        2, TOKEN_FN},
   {"func",      4, TOKEN_FN},
+  // Python-style aliases. These lex as the existing Wren operator/constant
+  // tokens so they work everywhere the originals do.
+  {"and",       3, TOKEN_AMPAMP},
+  {"or",        2, TOKEN_PIPEPIPE},
+  {"not",       3, TOKEN_BANG},
+  {"True",      4, TOKEN_TRUE},
+  {"False",     5, TOKEN_FALSE},
+  {"None",      4, TOKEN_NULL},
+  // New keywords.
+  {"elif",      4, TOKEN_ELIF},
+  {"pass",      4, TOKEN_PASS},
+  {"repeat",    6, TOKEN_REPEAT},
+  {"until",     5, TOKEN_UNTIL},
   {NULL,        0, TOKEN_EOF} // Sentinel to mark the end of the array.
 };
 
@@ -1841,14 +1877,22 @@ static void emitReturnTypeCheck(Compiler* compiler);
 
 // Replaces the placeholder argument for a previous CODE_JUMP or CODE_JUMP_IF
 // instruction with an offset that jumps to the current end of bytecode.
-static void patchJump(Compiler* compiler, int offset)
+// Patches the jump instruction at [offset] to target [target], which may be
+// any already-emitted position (unlike patchJump, which always targets the
+// current end of the bytecode).
+static void patchJumpTo(Compiler* compiler, int offset, int target)
 {
   // -2 to adjust for the bytecode for the jump offset itself.
-  int jump = compiler->fn->code.count - offset - 2;
+  int jump = target - offset - 2;
   if (jump > MAX_JUMP) error(compiler, "Too much code to jump over.");
 
   compiler->fn->code.data[offset] = (jump >> 8) & 0xff;
   compiler->fn->code.data[offset + 1] = jump & 0xff;
+}
+
+static void patchJump(Compiler* compiler, int offset)
+{
+  patchJumpTo(compiler, offset, compiler->fn->code.count);
 }
 
 // Parses a block body, after the initial "{" has been consumed.
@@ -1931,6 +1975,59 @@ static void validateNumParameters(Compiler* compiler, int numArgs)
 //
 // Parameters may carry a type annotation: `name: Type`. The annotation is
 // enforced at runtime with an `is` check when the function is entered.
+// Compiles a default parameter expression into a zero-argument thunk
+// function and records it on [compiler]. The thunk is a child of the method
+// compiler so the method stays on the VM's compiler chain (keeping it
+// reachable by the GC) while the thunk compiles. Parameter names therefore
+// resolve, but any capture becomes an upvalue, which is rejected below:
+// default expressions may not reference local variables, only literals,
+// calls, and module-level names.
+//
+// The resulting ObjFn is kept alive by rooting it as a constant in the
+// enclosing function until the arity-reduced wrapper methods are generated.
+static void compileDefaultExpr(Compiler* compiler)
+{
+  int slot = compiler->numDefaultExprs;
+  if (slot >= MAX_PARAMETERS)
+  {
+    error(compiler, "Too many default parameter values.");
+    expression(compiler);
+    return;
+  }
+
+  // endCompiler() emits a CODE_CLOSURE instruction into the parent
+  // (this method's) bytecode so lambdas leave a value on the stack. A
+  // default-value thunk is not an expression, so that stray instruction
+  // must be rolled back: record the code size and truncate afterwards.
+  int savedCodeCount = compiler->fn->code.count;
+
+  Compiler thunkCompiler;
+  initCompiler(&thunkCompiler, compiler->parser, compiler, false);
+  expression(&thunkCompiler);
+  emitOp(&thunkCompiler, CODE_RETURN);
+  ObjFn* thunkFn = endCompiler(&thunkCompiler, "default", 7);
+
+  compiler->fn->code.count = savedCodeCount;
+
+  if (thunkFn == NULL) return;
+
+  if (thunkFn->numUpvalues != 0)
+  {
+    error(compiler, "Default parameter values cannot reference local variables.");
+    return;
+  }
+
+  compiler->defaultExprs[slot] = thunkFn;
+  compiler->numDefaultExprs++;
+
+  // Root the thunk in the enclosing function's constant table so a GC
+  // triggered while parsing the rest of the signature cannot collect it.
+  if (compiler->parent != NULL)
+  {
+    addConstant(compiler->parent, OBJ_VAL(thunkFn));
+  }
+}
+
 static void finishParameterList(Compiler* compiler, Signature* signature)
 {
   do
@@ -1955,6 +2052,29 @@ static void finishParameterList(Compiler* compiler, Signature* signature)
       emitTypeCheck(compiler, variable,
                     nameToken.start, nameToken.length,
                     typeToken.start, typeToken.length);
+    }
+
+    // Optional `= defaultValue`. Only methods and constructors get
+    // arity-reduced wrapper methods; everywhere else it is an error.
+    if (match(compiler, TOKEN_EQ))
+    {
+      if (signature->type == SIG_METHOD || signature->type == SIG_INITIALIZER)
+      {
+        if (compiler->firstDefaultParam < 0)
+        {
+          compiler->firstDefaultParam = signature->arity - 1;
+        }
+        compileDefaultExpr(compiler);
+      }
+      else
+      {
+        error(compiler, "Default parameter values are only allowed on methods and constructors.");
+        expression(compiler);
+      }
+    }
+    else if (compiler->firstDefaultParam >= 0)
+    {
+      error(compiler, "Parameters without default values cannot follow parameters with defaults.");
     }
   }
   while (match(compiler, TOKEN_COMMA));
@@ -2936,6 +3056,17 @@ static void or_(Compiler* compiler, bool canAssign)
   patchJump(compiler, jump);
 }
 
+// Compiles the `in` membership operator: `a in b` is sugar for `b.contains(a)`.
+// After parsing the right operand the stack holds [lhs, rhs]; SWAP reorders
+// it to [rhs, lhs] so the method call sees rhs as the receiver.
+static void inOperator(Compiler* compiler, bool canAssign)
+{
+  ignoreNewlines(compiler);
+  parsePrecedence(compiler, (Precedence)(PREC_COMPARISON + 1));
+  emitByte(compiler, CODE_SWAP);
+  callMethod(compiler, 1, "contains(_)", 11);
+}
+
 static void conditional(Compiler* compiler, bool canAssign)
 {
   // Ignore newline after '?'.
@@ -3193,7 +3324,7 @@ GrammarRule rules[] =
   /* TOKEN_IF            */ UNUSED,
   /* TOKEN_IMPORT        */ UNUSED,
   /* TOKEN_AS            */ UNUSED,
-  /* TOKEN_IN            */ UNUSED,
+  /* TOKEN_IN            */ INFIX(PREC_COMPARISON, inOperator),
   /* TOKEN_IS            */ INFIX_OPERATOR(PREC_IS, "is"),
   /* TOKEN_NULL          */ PREFIX(null),
   /* TOKEN_RETURN        */ UNUSED,
@@ -3206,6 +3337,10 @@ GrammarRule rules[] =
   /* TOKEN_CONST         */ UNUSED,
   /* TOKEN_WHILE         */ UNUSED,
   /* TOKEN_FN            */ PREFIX(fnLambda),
+  /* TOKEN_ELIF          */ UNUSED,
+  /* TOKEN_PASS          */ UNUSED,
+  /* TOKEN_REPEAT        */ UNUSED,
+  /* TOKEN_UNTIL         */ UNUSED,
   /* TOKEN_FIELD         */ PREFIX(field),
   /* TOKEN_STATIC_FIELD  */ PREFIX(staticField),
   /* TOKEN_NAME          */ { name, NULL, namedSignature, PREC_NONE, NULL },
@@ -3328,6 +3463,7 @@ static int getByteCountForArguments(const uint8_t* bytecode,
     case CODE_JUMP_IF:
     case CODE_AND:
     case CODE_OR:
+    case CODE_CONTINUE:
     case CODE_METHOD_INSTANCE:
     case CODE_METHOD_STATIC:
     case CODE_IMPORT_MODULE:
@@ -3374,6 +3510,7 @@ static void startLoop(Compiler* compiler, Loop* loop)
   loop->enclosing = compiler->loop;
   loop->start = compiler->fn->code.count - 1;
   loop->scopeDepth = compiler->scopeDepth;
+  loop->isRepeat = false;
   compiler->loop = loop;
 }
 
@@ -3395,24 +3532,20 @@ static void loopBody(Compiler* compiler)
 
 // Ends the current innermost loop. Patches up all jumps and breaks now that
 // we know where the end of the loop is.
-static void endLoop(Compiler* compiler)
+// Finds any break placeholder instructions (which are CODE_END in the
+// bytecode) in code[start..end) and replaces them with real jumps to
+// [target]. This is split out of endLoop() so that loops with an `else`
+// clause can patch their breaks *after* compiling the else block, making
+// `break` skip the else while normal loop exit falls into it.
+static void patchLoopBreaks(Compiler* compiler, int start, int end, int target)
 {
-  // We don't check for overflow here since the forward jump over the loop body
-  // will report an error for the same problem.
-  int loopOffset = compiler->fn->code.count - compiler->loop->start + 2;
-  emitShortArg(compiler, CODE_LOOP, loopOffset);
-
-  patchJump(compiler, compiler->loop->exitJump);
-
-  // Find any break placeholder instructions (which will be CODE_END in the
-  // bytecode) and replace them with real jumps.
-  int i = compiler->loop->body;
-  while (i < compiler->fn->code.count)
+  int i = start;
+  while (i < end)
   {
     if (compiler->fn->code.data[i] == CODE_END)
     {
       compiler->fn->code.data[i] = CODE_JUMP;
-      patchJump(compiler, i + 1);
+      patchJumpTo(compiler, i + 1, target);
       i += 3;
     }
     else
@@ -3422,8 +3555,37 @@ static void endLoop(Compiler* compiler)
                                compiler->fn->constants.data, i);
     }
   }
+}
+
+static void endLoop(Compiler* compiler)
+{
+  // We don't check for overflow here since the forward jump over the loop body
+  // will report an error for the same problem.
+  int loopOffset = compiler->fn->code.count - compiler->loop->start + 2;
+  emitShortArg(compiler, CODE_LOOP, loopOffset);
+
+  patchJump(compiler, compiler->loop->exitJump);
+
+  patchLoopBreaks(compiler, compiler->loop->body, compiler->fn->code.count,
+                  compiler->fn->code.count);
 
   compiler->loop = compiler->loop->enclosing;
+}
+
+// Emits the trailing jump back to the top of the loop and records where the
+// loop "normally exits" (the position right after the jump). Returns that
+// position so callers can compile an optional `else` block there before
+// patching the loop's breaks past it.
+static int finishLoopBackEdge(Compiler* compiler, Loop* loop)
+{
+  // We don't check for overflow here since the forward jump over the loop body
+  // will report an error for the same problem.
+  int loopOffset = compiler->fn->code.count - loop->start + 2;
+  emitShortArg(compiler, CODE_LOOP, loopOffset);
+
+  patchJump(compiler, loop->exitJump);
+
+  return compiler->fn->code.count;
 }
 
 static void forStatement(Compiler* compiler)
@@ -3518,10 +3680,39 @@ static void forStatement(Compiler* compiler)
   // Loop variable.
   popScope(compiler);
 
-  endLoop(compiler);
+  // Same else-clause handling as whileStatement: normal completion falls
+  // into `else`, `break` skips it.
+  int exitPos = finishLoopBackEdge(compiler, &loop);
+  compiler->loop = loop.enclosing;
 
-  // Hidden variables.
-  popScope(compiler);
+  // Hidden variables. popScope() emits POP instructions here to discard
+  // seq_ and iter_; both the normal-exit jump and `break` must land *before*
+  // them so the cleanup always runs.
+  int hiddenDepth = compiler->scopeDepth;
+  int hiddenPopped = discardLocals(compiler, hiddenDepth);
+  compiler->numLocals -= hiddenPopped;
+  compiler->numSlots -= hiddenPopped;
+  compiler->scopeDepth--;
+
+  if (match(compiler, TOKEN_ELSE))
+  {
+    statement(compiler);
+
+    // `break` must run the hidden-variable cleanup POPs but skip the else
+    // block. Emit a jump over a small trampoline of POPs after the else:
+    // the normal path jumps to the end, breaks land on the trampoline.
+    int endJump = emitJump(compiler, CODE_JUMP);
+    int trampStart = compiler->fn->code.count;
+    for (int i = 0; i < hiddenPopped; i++) emitOp(compiler, CODE_POP);
+    patchJump(compiler, endJump);
+    patchLoopBreaks(compiler, loop.body, exitPos, trampStart);
+  }
+  else
+  {
+    // No else: breaks land right where normal exit does, before the
+    // cleanup POPs.
+    patchLoopBreaks(compiler, loop.body, exitPos, exitPos);
+  }
 }
 
 static void ifStatement(Compiler* compiler)
@@ -3535,15 +3726,32 @@ static void ifStatement(Compiler* compiler)
   // Compile the then branch.
   statement(compiler);
   
-  // Compile the else branch if there is one.
-  if (match(compiler, TOKEN_ELSE))
+  // Compile the else branch if there is one. `elif` is sugar for
+  // `else` followed by a nested `if`, and chains naturally through
+  // recursion.
+  bool hasElse = match(compiler, TOKEN_ELSE);
+  bool isElif = false;
+  if (!hasElse)
+  {
+    isElif = match(compiler, TOKEN_ELIF);
+    hasElse = isElif;
+  }
+
+  if (hasElse)
   {
     // Jump over the else branch when the if branch is taken.
     int elseJump = emitJump(compiler, CODE_JUMP);
     patchJump(compiler, ifJump);
-    
-    statement(compiler);
-    
+
+    if (isElif)
+    {
+      ifStatement(compiler);
+    }
+    else
+    {
+      statement(compiler);
+    }
+
     // Patch the jump over the else.
     patchJump(compiler, elseJump);
   }
@@ -3551,6 +3759,67 @@ static void ifStatement(Compiler* compiler)
   {
     patchJump(compiler, ifJump);
   }
+}
+
+// Compiles a `repeat <body> until <condition>` loop (Lua-style do-while).
+// The body always runs at least once; the condition is tested at the end and
+// the loop continues while it is truthy.
+static void repeatStatement(Compiler* compiler)
+{
+  Loop loop;
+  startLoop(compiler, &loop);
+  loop.isRepeat = true;
+
+  // The body comes first, before any condition is evaluated.
+  loopBody(compiler);
+
+  consume(compiler, TOKEN_UNTIL, "Expect 'until' after repeat body.");
+  ignoreNewlines(compiler);
+
+  // The condition starts here; `continue` placeholders emitted in the body
+  // are patched to jump here.
+  int condPos = compiler->fn->code.count;
+  expression(compiler);
+
+  // Patch CODE_CONTINUE placeholders to the condition. CODE_END break
+  // placeholders have a two-byte jump operand but report zero argument
+  // bytes, so they must be skipped explicitly to keep the scan aligned.
+  int i = loop.body;
+  while (i < condPos)
+  {
+    if (compiler->fn->code.data[i] == CODE_CONTINUE)
+    {
+      compiler->fn->code.data[i] = CODE_JUMP;
+      patchJumpTo(compiler, i + 1, condPos);
+      i += 3;
+    }
+    else if (compiler->fn->code.data[i] == CODE_END)
+    {
+      i += 3;
+    }
+    else
+    {
+      i += 1 + getByteCountForArguments(compiler->fn->code.data,
+                               compiler->fn->constants.data, i);
+    }
+  }
+
+  // `until` exits when the condition becomes truthy. JUMP_IF exits on falsy,
+  // so negate the condition first: exit when !cond is falsy, i.e. when cond
+  // is truthy.
+  callMethod(compiler, 0, "!", 1);
+  loop.exitJump = emitJump(compiler, CODE_JUMP_IF);
+
+  // Jump back to the top of the body if the condition held.
+  int loopOffset = compiler->fn->code.count - loop.start + 2;
+  emitShortArg(compiler, CODE_LOOP, loopOffset);
+
+  patchJump(compiler, loop.exitJump);
+
+  patchLoopBreaks(compiler, loop.body, compiler->fn->code.count,
+                  compiler->fn->code.count);
+
+  compiler->loop = loop.enclosing;
 }
 
 static void whileStatement(Compiler* compiler)
@@ -3563,7 +3832,26 @@ static void whileStatement(Compiler* compiler)
 
   testExitLoop(compiler);
   loopBody(compiler);
-  endLoop(compiler);
+
+  // Emit the jump back to the condition and patch the exit jump so normal
+  // loop completion lands here -- the start of the optional `else` block.
+  int exitPos = finishLoopBackEdge(compiler, &loop);
+
+  // The loop is over for break/continue purposes while the else block
+  // compiles, so a `break` inside `else` binds to an enclosing loop (or is
+  // an error) instead of this one.
+  compiler->loop = loop.enclosing;
+
+  // Python-style `else`: runs when the loop finishes without `break`.
+  // `break` jumps are patched only after the else block so they skip it.
+  // A while loop has no hidden locals to clean up, so breaks can target the
+  // current end of the bytecode directly.
+  if (match(compiler, TOKEN_ELSE))
+  {
+    statement(compiler);
+  }
+
+  patchLoopBreaks(compiler, loop.body, exitPos, compiler->fn->code.count);
 }
 
 // Compiles a simple statement. These can only appear at the top-level or
@@ -3605,9 +3893,18 @@ void statement(Compiler* compiler)
     // are discarded first.
     discardLocals(compiler, compiler->loop->scopeDepth + 1);
 
-    // emit a jump back to the top of the loop
-    int loopOffset = compiler->fn->code.count - compiler->loop->start + 2;
-    emitShortArg(compiler, CODE_LOOP, loopOffset);
+    if (compiler->loop->isRepeat)
+    {
+      // In a repeat loop the condition is at the bottom and not compiled
+      // yet; emit a placeholder patched to it by repeatStatement.
+      emitJump(compiler, CODE_CONTINUE);
+    }
+    else
+    {
+      // emit a jump back to the top of the loop
+      int loopOffset = compiler->fn->code.count - compiler->loop->start + 2;
+      emitShortArg(compiler, CODE_LOOP, loopOffset);
+    }
   }
   else if (match(compiler, TOKEN_FOR))
   {
@@ -3645,6 +3942,14 @@ void statement(Compiler* compiler)
   else if (match(compiler, TOKEN_WHILE))
   {
     whileStatement(compiler);
+  }
+  else if (match(compiler, TOKEN_REPEAT))
+  {
+    repeatStatement(compiler);
+  }
+  else if (match(compiler, TOKEN_PASS))
+  {
+    // No-op statement, useful as a placeholder (Python-style).
   }
   else if (match(compiler, TOKEN_LEFT_BRACE))
   {
@@ -3861,6 +4166,110 @@ static void fieldDeclaration(Compiler* compiler)
 //
 // Returns `true` if it compiled successfully, or `false` if the method couldn't
 // be parsed.
+// Names for the synthetic parameters of default-value wrapper methods. The
+// names are never resolved (wrapper bodies contain no user code), so they
+// only need to occupy the right stack slots.
+static const char* const kDefaultParamNames[MAX_PARAMETERS] =
+{
+  "p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7",
+  "p8", "p9", "p10", "p11", "p12", "p13", "p14", "p15"
+};
+
+// Emits code that evaluates the default expression for the parameter at
+// absolute position [paramIndex] and pushes the resulting value. This is a
+// closure over the parameter's thunk ObjFn, invoked with zero arguments.
+static void emitDefaultArg(Compiler* compiler, Compiler* methodCompiler,
+                           int paramIndex)
+{
+  int slot = paramIndex - methodCompiler->firstDefaultParam;
+  int constant = addConstant(compiler,
+      OBJ_VAL(methodCompiler->defaultExprs[slot]));
+  emitShortArg(compiler, CODE_CLOSURE, constant);
+  callMethod(compiler, 0, "call()", 6);
+}
+
+// Generates the arity-reduced wrapper methods needed by parameters with
+// default values. For `foo(a, b = 10)` this creates `foo(_)` which forwards
+// to `foo(_,_)`, filling in the default. Constructors additionally get a
+// matching static allocator `new(_)` for each reduced arity.
+//
+// [initializerSymbol] is the symbol of the real initializer method; it is
+// only used when [signature] is an initializer.
+static void generateDefaultWrappers(Compiler* compiler, Variable classVariable,
+                                    bool isStatic, Signature* signature,
+                                    const char* fullSignature, int fullLength,
+                                    int initializerSymbol,
+                                    Compiler* methodCompiler)
+{
+  int firstDefault = methodCompiler->firstDefaultParam;
+
+  for (int k = firstDefault; k < signature->arity; k++)
+  {
+    // The method (or initializer) wrapper with arity k.
+    Signature wrapSig = *signature;
+    wrapSig.arity = k;
+    char wrapName[MAX_METHOD_SIGNATURE];
+    int wrapLength;
+    signatureToString(&wrapSig, wrapName, &wrapLength);
+    int wrapSymbol = declareMethod(compiler, &wrapSig, wrapName, wrapLength);
+
+    Compiler wrapCompiler;
+    initCompiler(&wrapCompiler, compiler->parser, compiler, true);
+
+    // Declare the forwarded parameters as locals 1..k.
+    for (int i = 0; i < k; i++)
+    {
+      addLocal(&wrapCompiler, kDefaultParamNames[i],
+               (int)strlen(kDefaultParamNames[i]));
+    }
+
+    // Receiver, forwarded arguments, then default values for the missing
+    // tail parameters.
+    loadLocal(&wrapCompiler, 0);
+    for (int i = 1; i <= k; i++)
+    {
+      loadLocal(&wrapCompiler, i);
+    }
+    for (int j = k; j < signature->arity; j++)
+    {
+      emitDefaultArg(&wrapCompiler, methodCompiler, j);
+    }
+
+    callMethod(&wrapCompiler, signature->arity, fullSignature, fullLength);
+    emitOp(&wrapCompiler, CODE_RETURN);
+    endCompiler(&wrapCompiler, wrapName, wrapLength);
+    defineMethod(compiler, classVariable, isStatic, wrapSymbol);
+
+    // Constructors also need a static allocator `new(k)` on the metaclass.
+    if (signature->type == SIG_INITIALIZER)
+    {
+      Signature allocSig = *signature;
+      allocSig.type = SIG_METHOD;
+      allocSig.arity = k;
+      int allocSymbol = signatureSymbol(compiler, &allocSig);
+
+      Compiler allocCompiler;
+      initCompiler(&allocCompiler, compiler->parser, compiler, true);
+
+      // Allocate the instance.
+      emitOp(&allocCompiler, compiler->enclosingClass->isForeign
+           ? CODE_FOREIGN_CONSTRUCT : CODE_CONSTRUCT);
+
+      // The caller already pushed k arguments; push defaults for the rest.
+      for (int j = k; j < signature->arity; j++)
+      {
+        emitDefaultArg(&allocCompiler, methodCompiler, j);
+      }
+
+      emitShortArg(&allocCompiler, (Code)(CODE_CALL_0 + signature->arity),
+                   initializerSymbol);
+      emitOp(&allocCompiler, CODE_RETURN);
+      endCompiler(&allocCompiler, "", 0);
+      defineMethod(compiler, classVariable, true, allocSymbol);
+    }
+  }
+}
+
 static bool method(Compiler* compiler, Variable classVariable)
 {
   // Parse any attributes before the method and store them
@@ -3932,6 +4341,16 @@ static bool method(Compiler* compiler, Variable classVariable)
   // Define the method. For a constructor, this defines the instance
   // initializer method.
   defineMethod(compiler, classVariable, isStatic, methodSymbol);
+
+  // If any parameters had default values, generate the arity-reduced
+  // wrapper methods before the constructor allocator is defined (which
+  // mutates the signature type).
+  if (methodCompiler.firstDefaultParam >= 0)
+  {
+    generateDefaultWrappers(compiler, classVariable, isStatic, &signature,
+                            fullSignature, length, methodSymbol,
+                            &methodCompiler);
+  }
 
   if (signature.type == SIG_INITIALIZER)
   {

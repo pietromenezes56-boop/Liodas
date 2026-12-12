@@ -215,6 +215,14 @@ OPCODE(IMPORT_VARIABLE, 1)
 // Pushes a copy of the value on the top of the stack.
 OPCODE(DUP, 1)
 
+// Swaps the top two values on the stack.
+OPCODE(SWAP, 0)
+
+// Pseudo-instruction emitted for `continue` inside a `repeat` loop, where the
+// loop condition lives at the bottom and is not yet compiled when the body
+// is parsed. Always patched to a real jump before the bytecode runs.
+OPCODE(CONTINUE, 0)
+
 // This pseudo-instruction indicates the end of the bytecode. It should
 // always be preceded by a `CODE_RETURN`, so is never actually executed.
 OPCODE(END, 0)
