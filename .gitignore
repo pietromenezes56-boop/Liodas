@@ -53,3 +53,4 @@ ipch/
 
 # WASM build artifacts
 /web/liodas.wasm
+obj/

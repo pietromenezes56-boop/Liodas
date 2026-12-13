@@ -20,4 +20,7 @@
 
 void liodasInitializeCore(LiodasVM* vm);
 
+// Returns the embedded core module source string.
+const char* liodasCoreSource(void);
+
 #endif

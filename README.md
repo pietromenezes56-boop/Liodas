@@ -120,6 +120,11 @@ The string-concat case that was O(n²) is now O(n) via `List.join` /
 `StringBuilder`. For truly hot kernels, drop to a native plugin — that's the
 intended hybrid.
 
+VM startup is also fast: after the first boot, the compiled core library is
+cached as a snapshot and later VMs skip parsing/compiling it entirely
+(~2.7x faster `liodasNewVM`). Disable with `LIODAS_SNAPSHOT=0`, or point
+`LIODAS_SNAPSHOT` at an explicit cache file path.
+
 ## Native plugins (the "battery")
 
 Scripts declare `foreign` classes; the host loads a matching shared library

@@ -10,6 +10,7 @@
 #include "liodas_core.h"
 #include "liodas_math.h"
 #include "liodas_primitive.h"
+#include "liodas_snapshot.h"
 #include "liodas_value.h"
 
 #include "liodas_core.liodas.inc"
@@ -1383,7 +1384,12 @@ DEF_PRIMITIVE(system_writeString)
   RETURN_VAL(args[1]);
 }
 
-// Creates either the Object or Class class in the core module with [name].
+const char* liodasCoreSource(void)
+{
+  return coreModuleSource;
+}
+
+// Defines either the Object or Class class in the core module with [name].
 static ObjClass* defineClass(LiodasVM* vm, ObjModule* module, const char* name)
 {
   ObjString* nameString = AS_STRING(liodasNewString(vm, name));
@@ -1397,32 +1403,19 @@ static ObjClass* defineClass(LiodasVM* vm, ObjModule* module, const char* name)
   return classObj;
 }
 
-void liodasInitializeCore(LiodasVM* vm)
+// Defines the root Object and Class classes and their metaclasses in the
+// core module. This has to be done a little specially because Object has no
+// superclass and the metaclass wiring must happen before any other class
+// exists.
+static void defineCoreClasses(LiodasVM* vm, ObjModule* coreModule)
 {
-  ObjModule* coreModule = liodasNewModule(vm, NULL);
-  liodasPushRoot(vm, (Obj*)coreModule);
-  
-  // The core module's key is null in the module map.
-  liodasMapSet(vm, vm->modules, NULL_VAL, OBJ_VAL(coreModule));
-  liodasPopRoot(vm); // coreModule.
-
   // Define the root Object class. This has to be done a little specially
   // because it has no superclass.
   vm->objectClass = defineClass(vm, coreModule, "Object");
-  PRIMITIVE(vm->objectClass, "!", object_not);
-  PRIMITIVE(vm->objectClass, "==(_)", object_eqeq);
-  PRIMITIVE(vm->objectClass, "!=(_)", object_bangeq);
-  PRIMITIVE(vm->objectClass, "is(_)", object_is);
-  PRIMITIVE(vm->objectClass, "toString", object_toString);
-  PRIMITIVE(vm->objectClass, "type", object_type);
 
   // Now we can define Class, which is a subclass of Object.
   vm->classClass = defineClass(vm, coreModule, "Class");
   liodasBindSuperclass(vm, vm->classClass, vm->objectClass);
-  PRIMITIVE(vm->classClass, "name", class_name);
-  PRIMITIVE(vm->classClass, "supertype", class_supertype);
-  PRIMITIVE(vm->classClass, "toString", class_toString);
-  PRIMITIVE(vm->classClass, "attributes", class_attributes);
 
   // Finally, we can define Object's metaclass which is a subclass of Class.
   ObjClass* objectMetaclass = defineClass(vm, coreModule, "Object metaclass");
@@ -1435,8 +1428,6 @@ void liodasInitializeCore(LiodasVM* vm)
   // Do this after wiring up the metaclasses so objectMetaclass doesn't get
   // collected.
   liodasBindSuperclass(vm, objectMetaclass, vm->classClass);
-
-  PRIMITIVE(objectMetaclass, "same(_,_)", object_same);
 
   // The core class diagram ends up looking like this, where single lines point
   // to a class's superclass, and double lines point to its metaclass:
@@ -1459,10 +1450,33 @@ void liodasInitializeCore(LiodasVM* vm)
   //   .---------.   .-------------------.          #  |
   //   | Derived |==>| Derived metaclass |=========="  |
   //   '---------'   '-------------------'            -'
+}
 
-  // The rest of the classes can now be defined normally.
-  liodasInterpret(vm, NULL, coreModuleSource);
+// Binds the primitive methods on Object, Class, and Object's metaclass.
+// These run on a fresh boot before the core module is interpreted, and again
+// after a snapshot load (the bindings are not serialized).
+static void bindRootPrimitives(LiodasVM* vm, ObjModule* coreModule)
+{
+  PRIMITIVE(vm->objectClass, "!", object_not);
+  PRIMITIVE(vm->objectClass, "==(_)", object_eqeq);
+  PRIMITIVE(vm->objectClass, "!=(_)", object_bangeq);
+  PRIMITIVE(vm->objectClass, "is(_)", object_is);
+  PRIMITIVE(vm->objectClass, "toString", object_toString);
+  PRIMITIVE(vm->objectClass, "type", object_type);
 
+  PRIMITIVE(vm->classClass, "name", class_name);
+  PRIMITIVE(vm->classClass, "supertype", class_supertype);
+  PRIMITIVE(vm->classClass, "toString", class_toString);
+  PRIMITIVE(vm->classClass, "attributes", class_attributes);
+
+  ObjClass* objectMetaclass =
+      AS_CLASS(liodasFindVariable(vm, coreModule, "Object metaclass"));
+  PRIMITIVE(objectMetaclass, "same(_,_)", object_same);
+}
+
+// Binds all of the primitive methods implemented in C on the core classes.
+static void bindCorePrimitives(LiodasVM* vm, ObjModule* coreModule)
+{
   vm->boolClass = AS_CLASS(liodasFindVariable(vm, coreModule, "Bool"));
   PRIMITIVE(vm->boolClass, "toString", bool_toString);
   PRIMITIVE(vm->boolClass, "!", bool_not);
@@ -1638,6 +1652,40 @@ void liodasInitializeCore(LiodasVM* vm)
   PRIMITIVE(systemClass->obj.classObj, "clock", system_clock);
   PRIMITIVE(systemClass->obj.classObj, "gc()", system_gc);
   PRIMITIVE(systemClass->obj.classObj, "writeString_(_)", system_writeString);
+}
+
+void liodasInitializeCore(LiodasVM* vm)
+{
+  ObjModule* coreModule = NULL;
+  bool loaded = liodasSnapshotLoad(vm, &coreModule);
+
+  if (loaded)
+  {
+    // The snapshot restored the entire class hierarchy. Recover the root
+    // class pointers, re-bind the primitives that were stripped from the
+    // serialized method tables, and refill inherited METHOD_NONE slots.
+    vm->objectClass = AS_CLASS(liodasFindVariable(vm, coreModule, "Object"));
+    vm->classClass = AS_CLASS(liodasFindVariable(vm, coreModule, "Class"));
+    bindRootPrimitives(vm, coreModule);
+    liodasSnapshotFixup(vm, coreModule);
+  }
+  else
+  {
+    coreModule = liodasNewModule(vm, NULL);
+    liodasPushRoot(vm, (Obj*)coreModule);
+
+    // The core module's key is null in the module map.
+    liodasMapSet(vm, vm->modules, NULL_VAL, OBJ_VAL(coreModule));
+    liodasPopRoot(vm); // coreModule.
+
+    defineCoreClasses(vm, coreModule);
+    bindRootPrimitives(vm, coreModule);
+
+    // The rest of the classes can now be defined normally.
+    liodasInterpret(vm, NULL, coreModuleSource);
+  }
+
+  bindCorePrimitives(vm, coreModule);
 
   // While bootstrapping the core types and running the core module, a number
   // of string objects have been created, many of which were instantiated
@@ -1651,4 +1699,8 @@ void liodasInitializeCore(LiodasVM* vm)
   {
     if (obj->type == OBJ_STRING) obj->classObj = vm->stringClass;
   }
+
+  // Cache the freshly booted core module so the next VM can skip compiling
+  // it entirely.
+  if (!loaded) liodasSnapshotSave(vm, coreModule);
 }
