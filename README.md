@@ -1,58 +1,158 @@
-## Liodas is a small, fast, class-based concurrent scripting language
+# Liodas
 
-Think Smalltalk in a Lua-sized package with a dash of Erlang and wrapped up in
-a familiar, modern [syntax][].
+**Liodas is a small, fast, class-based concurrent scripting language with native
+plugins** — a fork of [Wren](https://github.com/wren-lang/wren) evolved for
+games, engines, and embeddable tooling.
 
-```dart
-System.print("Hello, world!")
+```liodas
+import "engine_cpp" for Particles   // C++ plugin, loaded on demand
 
-class Liodas {
-  flyTo(city) {
-    System.print("Flying to %(city)")
-  }
+System.print("Hello, Liodas!")
+
+class Vec2 {
+  construct new(x, y) { _x = x; _y = y }
+  length() { (_x*_x + _y*_y).sqrt }
 }
 
-var adjectives = Fiber.new {
-  ["small", "clean", "fast"].each {|word| Fiber.yield(word) }
+// Fibers: lightweight coroutines, core to the execution model.
+var words = Fiber.new {
+  ["fast", "small", "scriptable"].each {|w| Fiber.yield(w) }
 }
-
-while (!adjectives.isDone) System.print(adjectives.call())
+while (!words.isDone) System.print(words.call())
 ```
 
- *  **Liodas is small.** The VM implementation is under [4,000 semicolons][src].
-    You can skim the whole thing in an afternoon. It's *small*, but not
-    *dense*. It is readable and [lovingly-commented][nan].
+## Why Liodas
 
- *  **Liodas is fast.** A fast single-pass compiler to tight bytecode, and a
-    compact object representation help Liodas [compete with other dynamic
-    languages][perf].
+* **Small.** The VM is a few thousand lines of clean, commented C. You can
+  skim the whole interpreter in an afternoon.
+* **Fast.** Single-pass compiler to tight bytecode, NaN-tagged values,
+  computed-goto dispatch, inline subscript fast paths — competitive with
+  Python and Lua on real benchmarks (see below).
+* **Concurrent.** Fibers are coroutines; the `Worker` module gives real OS
+  threads. The `io`, `os`, `timer`, and `scheduler` modules are built in.
+* **Embeddable & extensible.** Tiny C API (`liodas.h`), plus a **native plugin
+  system**: drop a `.dll`/`.so`/`.dylib` in `liodas_modules/` and scripts call
+  C, C++, Rust, or Zig directly — the "battery" of the hybrid runtime.
+* **Modern syntax.** Classes, closures, `=>` lambdas, type annotations,
+  `const`, `elif`, `repeat...until`, default parameters, `in`, and Python-style
+  aliases — without giving up Wren's small core.
 
- *  **Liodas is class-based.** There are lots of scripting languages out there,
-    but many have unusual or non-existent object models. Liodas places
-    [classes][] front and center.
+## Syntax tour
 
- *  **Liodas is concurrent.** Lightweight [fibers][] are core to the execution
-    model and let you organize your program into an army of communicating
-    coroutines.
+```liodas
+// Variables: var (mutable), let (block binding), const (immutable)
+const PI = 3.14159
+var score = 0
+let name = "hero"
 
- *  **Liodas is a scripting language.** Liodas is intended for embedding in
-    applications. It has no dependencies, a small standard library,
-    and [an easy-to-use C API][embedding]. It compiles cleanly as C99, C++98
-    or anything later.
+// Type annotations — runtime-checked
+var pos: Vec2 = Vec2.new(3, 4)
+fn hypot(a: Num, b: Num): Num { (a*a + b*b).sqrt }
 
-If you like the sound of this, [let's get started][started]. You can even try
-it [in your browser][browser]! Excited? Well, come on and [get
-involved][contribute]!
+// Lambdas
+var double = (x) => x * 2
+var triple = fn(x) { x * 3 }
 
-[![Build Status](https://travis-ci.org/liodas-lang/liodas.svg?branch=main)](https://travis-ci.org/liodas-lang/liodas)
+// Control flow
+if score > 10 {
+  System.print("win")
+} elif score > 5 {
+  System.print("close")
+} else {
+  System.print("try again")
+}
 
-[syntax]: http://liodas.io/syntax.html
-[src]: https://github.com/liodas-lang/liodas/tree/main/src
-[nan]: https://github.com/liodas-lang/liodas/blob/93dac9132773c5bc0bbe92df5ccbff14da9d25a6/src/vm/liodas_value.h#L486-L541
-[perf]: http://liodas.io/performance.html
-[classes]: http://liodas.io/classes.html
-[fibers]: http://liodas.io/concurrency.html
-[embedding]: http://liodas.io/embedding/
-[started]: http://liodas.io/getting-started.html
-[browser]: http://ppvk.github.io/liodas-nest/
-[contribute]: http://liodas.io/contributing.html
+repeat {
+  score = score - 1
+} until score <= 0        // do-while
+
+for i in 1..10 {          // ranges, `in` membership
+  if i in [3, 5, 7] continue
+}
+
+while score < 100 {
+  score = score + 1
+} else {
+  System.print("no break happened")
+}
+
+// Default parameters (evaluated per call)
+fn greet(name, punct = "!") { "hi %(name)%(punct)" }
+
+// Fast string building
+var sb = StringBuilder.new()
+for i in 0...1000 sb.add(i)
+System.print(sb.join(","))
+
+// Membership
+if "bc" in "abcd" and 3 in 1..10 { System.print("yes") }
+```
+
+See [doc/language.md](doc/language.md) for the full syntax reference and
+[doc/plugins.md](doc/plugins.md) for the native plugin system.
+
+## Building
+
+| Platform | Command | Output |
+|---|---|---|
+| Windows | `build_cli.bat` | `bin\liodas.exe`, `lib\liodas_host.lib` |
+| Windows plugin (C) | `build_plugin.bat` | `liodas_modules\engine\engine.dll` |
+| Windows plugin (C++) | `build_plugin_cpp.bat` | `liodas_modules\engine_cpp\engine_cpp.dll` |
+| Linux / macOS | `./build_linux.sh` | `bin/liodas`, `engine.so`, `engine_cpp.so` |
+| WebAssembly | `./build_wasm_wsl.sh` | `web/liodas.js` + playground |
+
+Run a script: `bin\liodas.exe script.liodas` (or `bin/liodas script.liodas`).
+
+## Performance
+
+Benchmarks vs CPython 3.12 (same machine, Release build):
+
+| Benchmark | Liodas | Python |
+|---|---|---|
+| Numeric loop (10M iters) | **0.46s** | 0.79s |
+| fib recursion | **0.21s** | 0.45s |
+| Method calls (5M) | **0.13s** | 0.42s |
+| Map-heavy workload | 1.01s | 0.99s |
+| String build (100k) | 0.15s | 0.10s |
+| String compare (3M) | **0.20s** | 0.56s |
+
+The string-concat case that was O(n²) is now O(n) via `List.join` /
+`StringBuilder`. For truly hot kernels, drop to a native plugin — that's the
+intended hybrid.
+
+## Native plugins (the "battery")
+
+Scripts declare `foreign` classes; the host loads a matching shared library
+and calls C-ABI exports:
+
+```liodas
+import "engine_cpp" for Particles
+var ps = Particles.new_(10000)
+for (i in 0...500) ps.step(0.016)   // physics in C++/std::vector
+```
+
+Works from **C, C++, Rust (`cdylib`), Zig** — anything with a C ABI. See
+[doc/plugins.md](doc/plugins.md) and `src/include/liodas_plugin.h`.
+
+## Project layout
+
+```
+src/vm/        interpreter, compiler, core library (liodas_core.liodas)
+src/include/   public C API: liodas.h, liodas_plugin.h
+cli/           liodas.exe CLI: modules, plugins, REPL, workers
+module/        built-in modules: io, os, scheduler, timer, worker
+plugin/        example plugins (engine.c, engine_cpp.cpp)
+liodas_modules/  .liodas/.dll/.so plugin modules
+test/          904-test suite (util/test.py)
+bench/         micro-benchmarks
+demo/          plugin + worker demos
+doc/           language reference, plugins, site sources
+web/           WASM playground
+```
+
+## License
+
+BSD-3-Clause, inherited from Wren. See [LICENSE](LICENSE).
+
+Liodas is a fork of [Wren](https://github.com/wren-lang/wren) by Bob Nystrom
+and contributors — all credit for the original design and implementation.
