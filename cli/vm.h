@@ -19,6 +19,11 @@ uv_loop_t* getLoop();
 // Get the exit code the CLI should exit with when done.
 int getExitCode();
 
+// Returns the path of the "wren_modules" directory, or NULL if it has not
+// been located. Used by the plugin loader to find `<module>.dll` files that
+// live next to their `.wren` sources.
+const char* getModulesDirectory();
+
 // Set the exit code the CLI should exit with when done.
 void setExitCode(int exitCode);
 

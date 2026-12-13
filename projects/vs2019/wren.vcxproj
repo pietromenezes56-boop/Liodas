@@ -119,37 +119,37 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release 64bit|x64'">
     <OutDir>..\..\lib\</OutDir>
     <IntDir>obj\64bit\Release\wren\</IntDir>
-    <TargetName>wren</TargetName>
+    <TargetName>wren_static</TargetName>
     <TargetExt>.lib</TargetExt>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release 32bit|Win32'">
     <OutDir>..\..\lib\</OutDir>
     <IntDir>obj\32bit\Release\wren\</IntDir>
-    <TargetName>wren</TargetName>
+    <TargetName>wren_static</TargetName>
     <TargetExt>.lib</TargetExt>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release 64bit-no-nan-tagging|Win32'">
     <OutDir>..\..\lib\</OutDir>
     <IntDir>obj\64bit-no-nan-tagging\Release\wren\</IntDir>
-    <TargetName>wren</TargetName>
+    <TargetName>wren_static</TargetName>
     <TargetExt>.lib</TargetExt>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug 64bit|x64'">
     <OutDir>..\..\lib\</OutDir>
     <IntDir>obj\64bit\Debug\wren\</IntDir>
-    <TargetName>wren_d</TargetName>
+    <TargetName>wren_static_d</TargetName>
     <TargetExt>.lib</TargetExt>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug 32bit|Win32'">
     <OutDir>..\..\lib\</OutDir>
     <IntDir>obj\32bit\Debug\wren\</IntDir>
-    <TargetName>wren_d</TargetName>
+    <TargetName>wren_static_d</TargetName>
     <TargetExt>.lib</TargetExt>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug 64bit-no-nan-tagging|Win32'">
     <OutDir>..\..\lib\</OutDir>
     <IntDir>obj\64bit-no-nan-tagging\Debug\wren\</IntDir>
-    <TargetName>wren_d</TargetName>
+    <TargetName>wren_static_d</TargetName>
     <TargetExt>.lib</TargetExt>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release 64bit|x64'">

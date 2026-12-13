@@ -42,3 +42,8 @@ ipch/
 
 # Windows nul artifact from bash redirects
 /nul
+
+# Built native plugins
+/wren_modules/**/*.dll
+/wren_modules/**/*.lib
+/wren_modules/**/*.exp

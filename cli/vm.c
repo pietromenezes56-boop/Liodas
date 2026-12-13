@@ -4,6 +4,7 @@
 #include "io.h"
 #include "modules.h"
 #include "path.h"
+#include "plugin.h"
 #include "scheduler.h"
 #include "stat.h"
 #include "vm.h"
@@ -218,10 +219,13 @@ static WrenForeignMethodFn bindForeignMethod(WrenVM* vm, const char* module,
   
   if (bindMethodFn != NULL)
   {
-    return bindMethodFn(vm, module, className, isStatic, signature);
+    WrenForeignMethodFn method =
+        bindMethodFn(vm, module, className, isStatic, signature);
+    if (method != NULL) return method;
   }
 
-  return NULL;
+  // Last resort: try a plugin shared library for this module.
+  return bindPluginForeignMethod(vm, module, className, isStatic, signature);
 }
 
 // Binds foreign classes declared in either built in modules, or the injected
@@ -235,10 +239,19 @@ static WrenForeignClassMethods bindForeignClass(
 
   if (bindClassFn != NULL)
   {
-    return bindClassFn(vm, module, className);
+    WrenForeignClassMethods bound =
+        bindClassFn(vm, module, className);
+    if (bound.allocate != NULL) return bound;
   }
 
-  return methods;
+  // Last resort: try a plugin shared library for this module.
+  return bindPluginForeignClass(vm, module, className);
+}
+
+const char* getModulesDirectory()
+{
+  findModulesDirectory();
+  return wrenModulesDirectory != NULL ? wrenModulesDirectory->chars : NULL;
 }
 
 static void writeFn(WrenVM* vm, const char* text)
