@@ -396,6 +396,57 @@ DEF_PRIMITIVE(list_joinStrings)
   RETURN_VAL(result);
 }
 
+// Sorts the list in place using the same ordering as `Num.<` when every
+// element is a Num. Returns true in that case. If any element is not a Num,
+// returns false so the caller can fall back to the generic comparer-based
+// sort, preserving its error behavior for other types.
+//
+// Uses a bottom-up mergesort over a scratch buffer. No Liodas allocations
+// happen while elements are being moved, so the GC cannot run mid-sort.
+DEF_PRIMITIVE(list_sortNums)
+{
+  ObjList* list = AS_LIST(args[0]);
+  uint32_t count = list->elements.count;
+  if (count < 2) RETURN_TRUE;
+
+  Value* data = list->elements.data;
+  for (uint32_t i = 0; i < count; i++)
+  {
+    if (!IS_NUM(data[i])) RETURN_FALSE;
+  }
+
+  Value* scratch =
+      (Value*)liodasReallocate(vm, NULL, 0, sizeof(Value) * count);
+  Value* src = data;
+  Value* dst = scratch;
+
+  for (uint32_t width = 1; width < count; width <<= 1)
+  {
+    for (uint32_t i = 0; i < count; i += 2 * width)
+    {
+      uint32_t mid = i + width < count ? i + width : count;
+      uint32_t end = i + 2 * width < count ? i + 2 * width : count;
+      uint32_t a = i, b = mid, k = i;
+      while (a < mid && b < end)
+      {
+        dst[k++] = AS_NUM(src[b]) < AS_NUM(src[a]) ? src[b++] : src[a++];
+      }
+      while (a < mid) dst[k++] = src[a++];
+      while (b < end) dst[k++] = src[b++];
+    }
+    Value* tmp = src;
+    src = dst;
+    dst = tmp;
+  }
+
+  if (src != data)
+  {
+    memcpy(data, src, sizeof(Value) * count);
+  }
+  liodasReallocate(vm, scratch, sizeof(Value) * count, 0);
+  RETURN_TRUE;
+}
+
 DEF_PRIMITIVE(list_insert)
 {
   ObjList* list = AS_LIST(args[0]);
@@ -580,7 +631,9 @@ DEF_PRIMITIVE(map_iterate)
 
   if (map->count == 0) RETURN_FALSE;
 
-  // If we're starting the iteration, start at the first used entry.
+  // Iterator values index a virtual space of arraySize + capacity slots:
+  // [0, arraySize) covers array part slots and [arraySize, ...) covers hash
+  // entries. Starting the iteration begins at slot 0.
   uint32_t index = 0;
 
   // Otherwise, start one past the last entry we stopped at.
@@ -588,22 +641,31 @@ DEF_PRIMITIVE(map_iterate)
   {
     if (!validateInt(vm, args[1], "Iterator")) return false;
 
-    if (AS_NUM(args[1]) < 0) RETURN_FALSE;
-    index = (uint32_t)AS_NUM(args[1]);
-
-    if (index >= map->capacity) RETURN_FALSE;
+    double prev = AS_NUM(args[1]);
+    if (prev < 0 || prev >= 4294967295.0) RETURN_FALSE;
+    index = (uint32_t)prev;
 
     // Advance the iterator.
     index++;
   }
 
-  // Find a used entry, if any.
-  for (; index < map->capacity; index++)
+  uint32_t arraySize = map->arraySize;
+  uint32_t total = arraySize + map->capacity;
+
+  // Find a used slot, if any.
+  for (; index < total; index++)
   {
-    if (!IS_UNDEFINED(map->entries[index].key)) RETURN_NUM(index);
+    if (index < arraySize)
+    {
+      if (!IS_UNDEFINED(map->array[index])) RETURN_NUM(index);
+    }
+    else if (!IS_UNDEFINED(map->entries[index - arraySize].key))
+    {
+      RETURN_NUM(index);
+    }
   }
 
-  // If we get here, walked all of the entries.
+  // If we get here, walked all of the slots.
   RETURN_FALSE;
 }
 
@@ -614,11 +676,54 @@ DEF_PRIMITIVE(map_remove)
   RETURN_VAL(liodasMapRemoveKey(vm, AS_MAP(args[0]), args[1]));
 }
 
+// Resolves a map iterator value to the slot it refers to. Returns true and
+// sets [isArray] when the iterator points into the array part.
+static bool mapIteratorSlot(LiodasVM* vm, ObjMap* map, Value iterator,
+                            uint32_t* index, bool* isArray)
+{
+  if (!validateInt(vm, iterator, "Iterator")) return false;
+
+  double d = AS_NUM(iterator);
+  if (d < 0 || d >= 4294967295.0)
+  {
+    vm->fiber->error = liodasNewStringLength(vm, "Invalid map iterator.",
+                                             sizeof("Invalid map iterator.") - 1);
+    return false;
+  }
+
+  *index = (uint32_t)d;
+  if (*index < map->arraySize)
+  {
+    *isArray = true;
+    return true;
+  }
+
+  *index -= map->arraySize;
+  *isArray = false;
+  if (*index >= map->capacity)
+  {
+    vm->fiber->error = liodasNewStringLength(vm, "Invalid map iterator.",
+                                             sizeof("Invalid map iterator.") - 1);
+    return false;
+  }
+  return true;
+}
+
 DEF_PRIMITIVE(map_keyIteratorValue)
 {
   ObjMap* map = AS_MAP(args[0]);
-  uint32_t index = validateIndex(vm, args[1], map->capacity, "Iterator");
-  if (index == UINT32_MAX) return false;
+  uint32_t index;
+  bool isArray;
+  if (!mapIteratorSlot(vm, map, args[1], &index, &isArray)) return false;
+
+  if (isArray)
+  {
+    if (IS_UNDEFINED(map->array[index]))
+    {
+      RETURN_ERROR("Invalid map iterator.");
+    }
+    RETURN_NUM(index);
+  }
 
   MapEntry* entry = &map->entries[index];
   if (IS_UNDEFINED(entry->key))
@@ -632,8 +737,19 @@ DEF_PRIMITIVE(map_keyIteratorValue)
 DEF_PRIMITIVE(map_valueIteratorValue)
 {
   ObjMap* map = AS_MAP(args[0]);
-  uint32_t index = validateIndex(vm, args[1], map->capacity, "Iterator");
-  if (index == UINT32_MAX) return false;
+  uint32_t index;
+  bool isArray;
+  if (!mapIteratorSlot(vm, map, args[1], &index, &isArray)) return false;
+
+  if (isArray)
+  {
+    Value v = map->array[index];
+    if (IS_UNDEFINED(v))
+    {
+      RETURN_ERROR("Invalid map iterator.");
+    }
+    RETURN_VAL(v);
+  }
 
   MapEntry* entry = &map->entries[index];
   if (IS_UNDEFINED(entry->key))
@@ -1487,6 +1603,7 @@ void liodasInitializeCore(LiodasVM* vm)
   PRIMITIVE(vm->listClass, "count", list_count);
   PRIMITIVE(vm->listClass, "insert(_,_)", list_insert);
   PRIMITIVE(vm->listClass, "joinStrings_(_)", list_joinStrings);
+  PRIMITIVE(vm->listClass, "sortNums_()", list_sortNums);
   PRIMITIVE(vm->listClass, "iterate(_)", list_iterate);
   PRIMITIVE(vm->listClass, "iteratorValue(_)", list_iteratorValue);
   PRIMITIVE(vm->listClass, "removeAt(_)", list_removeAt);

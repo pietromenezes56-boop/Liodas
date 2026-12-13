@@ -269,6 +269,16 @@ static int dumpInstruction(LiodasVM* vm, ObjFn* fn, int i, int* lastLine)
       break;
     }
 
+    case CODE_FORNEXT:
+    {
+      int slot = READ_BYTE();
+      int notRange = READ_SHORT();
+      int done = READ_SHORT();
+      printf("%-16s %5d notRange to %d, done to %d\n",
+             "FORNEXT", slot, i + notRange, i + done);
+      break;
+    }
+
     case CODE_AND:
     {
       int offset = READ_SHORT();

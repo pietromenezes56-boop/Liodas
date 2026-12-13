@@ -468,7 +468,11 @@ class List is Sequence {
     return other
   }
 
-  sort() { sort {|low, high| low < high } }
+  sort() {
+    // Fast path: C mergesort when every element is a Num.
+    if (sortNums_()) return this
+    sort {|low, high| low < high }
+  }
 
   sort(comparer) {
     if (!(comparer is Fn)) {

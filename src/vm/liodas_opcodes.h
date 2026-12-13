@@ -232,6 +232,14 @@ OPCODE(SWAP, 0)
 // is parsed. Always patched to a real jump before the bytecode runs.
 OPCODE(CONTINUE, 0)
 
+// For-loop iteration step with an inline fast path for ranges. Operands:
+// [seqSlot:1][notRangeJump:2][doneJump:2]. If the sequence in [seqSlot] is a
+// Range, advances it in O(1) without any method dispatch and pushes the next
+// value. Otherwise jumps to [notRangeJump] where the generic iterate() /
+// iteratorValue() protocol runs. When the range is exhausted, jumps to
+// [doneJump] (the loop exit).
+OPCODE(FORNEXT, 1)
+
 // This pseudo-instruction indicates the end of the bytecode. It should
 // always be preceded by a `CODE_RETURN`, so is never actually executed.
 OPCODE(END, 0)

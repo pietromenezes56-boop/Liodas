@@ -3485,6 +3485,9 @@ static int getByteCountForArguments(const uint8_t* bytecode,
     case CODE_SUBSCR_SET:
       return 2;
 
+    case CODE_FORNEXT:
+      return 5;
+
     case CODE_SUPER_0:
     case CODE_SUPER_1:
     case CODE_SUPER_2:
@@ -3671,19 +3674,51 @@ static void forStatement(Compiler* compiler)
   Loop loop;
   startLoop(compiler, &loop);
 
-  // Advance the iterator by calling the ".iterate" method on the sequence.
+  // FORNEXT advances the iterator. When seq_ is a Range it does so inline in
+  // the VM (no method dispatch); otherwise it jumps to the generic
+  // iterate()/iteratorValue() protocol emitted below. Its "done" jump is the
+  // loop exit, patched by finishLoopBackEdge() like a normal exit test.
+  int fornextPos = compiler->fn->code.count;
+  emitOp(compiler, CODE_FORNEXT);
+  emitByte(compiler, seqSlot);
+  int notRangePos = compiler->fn->code.count;
+  emitByte(compiler, 0);
+  emitByte(compiler, 0);
+  int donePos = compiler->fn->code.count;
+  emitByte(compiler, 0);
+  emitByte(compiler, 0);
+  compiler->loop->exitJump = donePos;
+
+  // Range path produced a value: skip over the generic protocol.
+  int bodyJump = emitJump(compiler, CODE_JUMP);
+
+  // Generic path: advance the iterator by calling the ".iterate" method on
+  // the sequence. FORNEXT's not-range jump is relative to the end of all of
+  // its operands (fornextPos + 6), not to the field itself, so patch the two
+  // bytes by hand.
+  int genericStart = compiler->fn->code.count;
+  {
+    int jump = genericStart - (fornextPos + 6);
+    if (jump > MAX_JUMP) error(compiler, "Too much code to jump over.");
+    compiler->fn->code.data[notRangePos] = (jump >> 8) & 0xff;
+    compiler->fn->code.data[notRangePos + 1] = jump & 0xff;
+  }
+
   loadLocal(compiler, seqSlot);
   loadLocal(compiler, iterSlot);
 
   // Update and test the iterator.
   callMethod(compiler, 1, "iterate(_)", 10);
   emitByteArg(compiler, CODE_STORE_LOCAL, iterSlot);
-  testExitLoop(compiler);
+  int genericExitJump = emitJump(compiler, CODE_JUMP_IF);
 
   // Get the current value in the sequence by calling ".iteratorValue".
   loadLocal(compiler, seqSlot);
   loadLocal(compiler, iterSlot);
   callMethod(compiler, 1, "iteratorValue(_)", 16);
+
+  // Both paths converge here with the loop value on top of the stack.
+  patchJump(compiler, bodyJump);
 
   // Bind the loop variable in its own scope. This ensures we get a fresh
   // variable each iteration so that closures for it don't all see the same one.
@@ -3698,6 +3733,9 @@ static void forStatement(Compiler* compiler)
   // Same else-clause handling as whileStatement: normal completion falls
   // into `else`, `break` skips it.
   int exitPos = finishLoopBackEdge(compiler, &loop);
+  // The generic path's exit test jumps to the same place as FORNEXT's done
+  // jump (patched inside finishLoopBackEdge via loop.exitJump).
+  patchJump(compiler, genericExitJump);
   compiler->loop = loop.enclosing;
 
   // Hidden variables. popScope() emits POP instructions here to discard

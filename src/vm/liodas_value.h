@@ -474,11 +474,24 @@ typedef struct
   // The number of entries allocated.
   uint32_t capacity;
 
-  // The number of entries in the map.
+  // The number of entries in the map (array part + hash entries).
   uint32_t count;
+
+  // The number of live entries in the hash table only. Used for load-factor
+  // decisions since [count] also includes array part slots.
+  uint32_t hashCount;
 
   // Pointer to a contiguous array of [capacity] entries.
   MapEntry* entries;
+
+  // Array part for dense integer keys in `[0, arraySize)`. `array[i]` holds
+  // the value for key `i`, with UNDEFINED_VAL marking an empty slot. The key
+  // is implicit so no per-slot key storage is needed. NULL when unused.
+  //
+  // Invariant: the hash entries above never contain a dense integer key
+  // smaller than [arraySize]; those always live in the array part.
+  Value* array;
+  uint32_t arraySize;
 } ObjMap;
 
 typedef struct

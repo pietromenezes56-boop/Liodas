@@ -366,7 +366,10 @@ ObjMap* liodasNewMap(LiodasVM* vm)
   initObj(vm, &map->obj, OBJ_MAP, vm->mapClass);
   map->capacity = 0;
   map->count = 0;
+  map->hashCount = 0;
   map->entries = NULL;
+  map->array = NULL;
+  map->arraySize = 0;
   return map;
 }
 
@@ -571,8 +574,60 @@ static void resizeMap(LiodasVM* vm, ObjMap* map, uint32_t capacity)
   map->capacity = capacity;
 }
 
+// If [key] is a Num holding a non-negative integer that fits in a uint32_t
+// (excluding UINT32_MAX itself so that +1 never overflows), stores it in
+// [index] and returns true. Otherwise returns false.
+static bool mapKeyIsDenseInt(Value key, uint32_t* index)
+{
+  if (!IS_NUM(key)) return false;
+  double d = AS_NUM(key);
+  // !(d >= 0) also rejects NaN before the integer cast.
+  if (!(d >= 0) || d >= 4294967295.0) return false;
+  uint32_t i = (uint32_t)d;
+  if ((double)i != d) return false;
+  *index = i;
+  return true;
+}
+
+// Grows the array part of [map] to [newSize] slots, initializing the new
+// slots to UNDEFINED_VAL and migrating any hash entries whose dense integer
+// keys now fall inside the array part. [map->count] is unchanged since keys
+// are moved, not added or removed.
+static void growArrayPart(LiodasVM* vm, ObjMap* map, uint32_t newSize)
+{
+  uint32_t oldSize = map->arraySize;
+  Value* array = (Value*)liodasReallocate(vm, map->array,
+                                          sizeof(Value) * oldSize,
+                                          sizeof(Value) * newSize);
+  map->array = array;
+  for (uint32_t i = oldSize; i < newSize; i++) array[i] = UNDEFINED_VAL;
+  map->arraySize = newSize;
+
+  // Migrate hash entries with dense integer keys below newSize.
+  for (uint32_t i = 0; i < map->capacity; i++)
+  {
+    MapEntry* entry = &map->entries[i];
+    uint32_t ai;
+    if (!IS_UNDEFINED(entry->key) && mapKeyIsDenseInt(entry->key, &ai) &&
+        ai < newSize)
+    {
+      array[ai] = entry->value;
+      entry->key = UNDEFINED_VAL;
+      entry->value = TRUE_VAL;  // Tombstone.
+      map->hashCount--;
+    }
+  }
+}
+
 Value liodasMapGet(ObjMap* map, Value key)
 {
+  uint32_t ai;
+  if (map->array != NULL && mapKeyIsDenseInt(key, &ai) && ai < map->arraySize)
+  {
+    Value v = map->array[ai];
+    return IS_UNDEFINED(v) ? UNDEFINED_VAL : v;
+  }
+
   MapEntry* entry;
   if (findEntry(map->entries, map->capacity, key, &entry)) return entry->value;
 
@@ -581,8 +636,36 @@ Value liodasMapGet(ObjMap* map, Value key)
 
 void liodasMapSet(LiodasVM* vm, ObjMap* map, Value key, Value value)
 {
-  // If the map is getting too full, make room first.
-  if (map->count + 1 > map->capacity * MAP_LOAD_PERCENT / 100)
+  uint32_t ai;
+  if (mapKeyIsDenseInt(key, &ai))
+  {
+    // Keys covered by the array part never touch the hash table.
+    if (map->array != NULL && ai < map->arraySize)
+    {
+      if (IS_UNDEFINED(map->array[ai])) map->count++;
+      map->array[ai] = value;
+      return;
+    }
+
+    // Grow the array part when the key is dense enough relative to the
+    // number of entries: ai + 1 <= 4 * (count + 1). This keeps sequential
+    // integer keys (the common case) in the array while sparse keys fall
+    // back to the hash table.
+    if ((double)(ai + 1) <= (double)(map->count + 1) * 4.0)
+    {
+      uint32_t newSize = map->arraySize * 2;
+      if (newSize < ai + 1) newSize = ai + 1;
+      if (newSize < 4) newSize = 4;
+      growArrayPart(vm, map, newSize);
+
+      if (IS_UNDEFINED(map->array[ai])) map->count++;
+      map->array[ai] = value;
+      return;
+    }
+  }
+
+  // If the hash table is getting too full, make room first.
+  if (map->hashCount + 1 > map->capacity * MAP_LOAD_PERCENT / 100)
   {
     // Figure out the new hash table size.
     uint32_t capacity = map->capacity * GROW_FACTOR;
@@ -595,6 +678,7 @@ void liodasMapSet(LiodasVM* vm, ObjMap* map, Value key, Value value)
   {
     // A new key was added.
     map->count++;
+    map->hashCount++;
   }
 }
 
@@ -603,11 +687,30 @@ void liodasMapClear(LiodasVM* vm, ObjMap* map)
   DEALLOCATE(vm, map->entries);
   map->entries = NULL;
   map->capacity = 0;
+  if (map->array != NULL)
+  {
+    DEALLOCATE(vm, map->array);
+    map->array = NULL;
+    map->arraySize = 0;
+  }
   map->count = 0;
+  map->hashCount = 0;
 }
 
 Value liodasMapRemoveKey(LiodasVM* vm, ObjMap* map, Value key)
 {
+  uint32_t ai;
+  if (map->array != NULL && mapKeyIsDenseInt(key, &ai) && ai < map->arraySize)
+  {
+    Value value = map->array[ai];
+    if (IS_UNDEFINED(value)) return NULL_VAL;
+    map->array[ai] = UNDEFINED_VAL;
+    if (IS_OBJ(value)) liodasPushRoot(vm, AS_OBJ(value));
+    map->count--;
+    if (IS_OBJ(value)) liodasPopRoot(vm);
+    return value;
+  }
+
   MapEntry* entry;
   if (!findEntry(map->entries, map->capacity, key, &entry)) return NULL_VAL;
 
@@ -621,6 +724,7 @@ Value liodasMapRemoveKey(LiodasVM* vm, ObjMap* map, Value key)
   if (IS_OBJ(value)) liodasPushRoot(vm, AS_OBJ(value));
 
   map->count--;
+  map->hashCount--;
 
   if (map->count == 0)
   {
@@ -1149,9 +1253,16 @@ static void blackenMap(LiodasVM* vm, ObjMap* map)
     liodasGrayValue(vm, entry->value);
   }
 
+  // Mark the array part values (keys are implicit indices).
+  for (uint32_t i = 0; i < map->arraySize; i++)
+  {
+    if (!IS_UNDEFINED(map->array[i])) liodasGrayValue(vm, map->array[i]);
+  }
+
   // Keep track of how much memory is still in use.
   vm->bytesAllocated += sizeof(ObjMap);
   vm->bytesAllocated += sizeof(MapEntry) * map->capacity;
+  vm->bytesAllocated += sizeof(Value) * map->arraySize;
 }
 
 static void blackenModule(LiodasVM* vm, ObjModule* module)

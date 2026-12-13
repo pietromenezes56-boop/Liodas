@@ -1262,6 +1262,73 @@ static LiodasInterpretResult runInterpreter(LiodasVM* vm, register ObjFiber* fib
       DISPATCH();
     }
 
+    CASE_CODE(FORNEXT):
+    {
+      // Fast path for `for (i in range)`: advance a Range iterator inline,
+      // replicating range_iterate() exactly. Non-range sequences jump to the
+      // generic iterate()/iteratorValue() protocol emitted after this
+      // instruction.
+      uint8_t seqSlot = READ_BYTE();
+      uint16_t notRangeOff = READ_SHORT();
+      uint16_t doneOff = READ_SHORT();
+
+      Value seq = stackStart[seqSlot];
+      if (!IS_RANGE(seq))
+      {
+        ip += notRangeOff;
+        DISPATCH();
+      }
+
+      ObjRange* range = AS_RANGE(seq);
+      Value iter = stackStart[seqSlot + 1];
+      double next;
+
+      // Special case: empty range.
+      if (range->from == range->to && !range->isInclusive)
+      {
+        ip += doneOff;
+        DISPATCH();
+      }
+
+      if (IS_NULL(iter))
+      {
+        next = range->from;
+      }
+      else
+      {
+        double it = AS_NUM(iter);
+
+        if (range->from < range->to)
+        {
+          next = it + 1;
+          if (next > range->to)
+          {
+            ip += doneOff;
+            DISPATCH();
+          }
+        }
+        else
+        {
+          next = it - 1;
+          if (next < range->to)
+          {
+            ip += doneOff;
+            DISPATCH();
+          }
+        }
+
+        if (!range->isInclusive && next == range->to)
+        {
+          ip += doneOff;
+          DISPATCH();
+        }
+      }
+
+      stackStart[seqSlot + 1] = NUM_VAL(next);
+      PUSH(NUM_VAL(next));
+      DISPATCH();
+    }
+
     CASE_CODE(AND):
     {
       uint16_t offset = READ_SHORT();
