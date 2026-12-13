@@ -1386,6 +1386,12 @@ static WrenInterpretResult runInterpreter(WrenVM* vm, register ObjFiber* fiber)
       // A CODE_END should always be preceded by a CODE_RETURN. If we get here,
       // the compiler generated wrong code.
       UNREACHABLE();
+
+    CASE_CODE(CONTINUE):
+      // CODE_CONTINUE is a compile-time placeholder for `continue` inside
+      // `repeat` blocks. The compiler patches it to a real jump before the
+      // bytecode is finalized, so it must never execute at runtime.
+      UNREACHABLE();
   }
 
   // We should only exit this function from an explicit return from CODE_RETURN

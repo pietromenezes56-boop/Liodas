@@ -3,6 +3,7 @@
 /lib
 # Intermediate files
 *.obj
+*.o
 Debug/
 Release/
 /build
@@ -45,5 +46,7 @@ ipch/
 
 # Built native plugins
 /wren_modules/**/*.dll
+/wren_modules/**/*.so
+/wren_modules/**/*.dylib
 /wren_modules/**/*.lib
 /wren_modules/**/*.exp
