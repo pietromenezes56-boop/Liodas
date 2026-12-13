@@ -40,7 +40,7 @@ while (!words.isDone) System.print(words.call())
 ## Syntax tour
 
 ```liodas
-// Variables: var (mutable), let (block binding), const (immutable)
+// Variables: var (mutable), let/const (immutable)
 const PI = 3.14159
 var score = 0
 let name = "hero"

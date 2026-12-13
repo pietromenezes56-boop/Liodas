@@ -4737,12 +4737,14 @@ void definition(Compiler* compiler)
   {
     import(compiler);
   }
-  else if (match(compiler, TOKEN_VAR) || match(compiler, TOKEN_LET))
+  else if (match(compiler, TOKEN_VAR))
   {
     variableDefinition(compiler, false);
   }
-  else if (match(compiler, TOKEN_CONST))
+  else if (match(compiler, TOKEN_LET) || match(compiler, TOKEN_CONST))
   {
+    // `let` and `const` both declare immutable bindings. `const` is kept as
+    // a familiar alias, especially for module-level constants.
     variableDefinition(compiler, true);
   }
   else

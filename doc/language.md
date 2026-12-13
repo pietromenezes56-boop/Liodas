@@ -13,13 +13,13 @@ whole language, with the Liodas additions highlighted.
 
 ```liodas
 var x = 10        // mutable variable
-let y = 20        // block-scoped binding (alias of var today — see note)
-const PI = 3.14   // immutable; assignment is a compile-time error
+let y = 20        // immutable binding (Rust/Swift-style)
+const PI = 3.14   // immutable; alias of let, idiomatic for constants
 ```
 
-`const` works at module level, inside functions, and for captured variables.
-`let` is currently a stylistic alias for `var`; `const` is the real
-immutability mechanism.
+Both `let` and `const` create immutable bindings — assignment is a
+compile-time error, including through captured upvalues. `const` is kept as
+a familiar alias, especially for module-level constants.
 
 ## Type annotations
 
