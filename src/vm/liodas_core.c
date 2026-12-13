@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <float.h>
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -345,6 +346,54 @@ DEF_PRIMITIVE(list_clear)
 DEF_PRIMITIVE(list_count)
 {
   RETURN_NUM(AS_LIST(args[0])->elements.count);
+}
+
+// Joins the elements of a list of strings with [sep] in a single
+// allocation, making it O(total length) instead of the O(n^2) repeated
+// concatenation the Wren-level join() performs.
+//
+// If any element is not a string, returns NULL_VAL so the caller can fall
+// back to the generic (slower) join that calls toString on each element.
+DEF_PRIMITIVE(list_joinStrings)
+{
+  ObjList* list = AS_LIST(args[0]);
+  const char* sep = "";
+  size_t sepLen = 0;
+  if (IS_STRING(args[1]))
+  {
+    sep = AS_STRING(args[1])->value;
+    sepLen = AS_STRING(args[1])->length;
+  }
+
+  int count = list->elements.count;
+  Value* elements = list->elements.data;
+
+  size_t total = 0;
+  for (int i = 0; i < count; i++)
+  {
+    if (!IS_STRING(elements[i])) RETURN_VAL(NULL_VAL);
+    total += AS_STRING(elements[i])->length;
+  }
+  if (count > 1) total += sepLen * (size_t)(count - 1);
+
+  char* buffer = (char*)liodasReallocate(vm, NULL, 0, total == 0 ? 1 : total);
+
+  char* p = buffer;
+  for (int i = 0; i < count; i++)
+  {
+    ObjString* s = AS_STRING(elements[i]);
+    memcpy(p, s->value, s->length);
+    p += s->length;
+    if (i < count - 1 && sepLen > 0)
+    {
+      memcpy(p, sep, sepLen);
+      p += sepLen;
+    }
+  }
+
+  Value result = liodasNewStringLength(vm, buffer, total);
+  liodasReallocate(vm, buffer, total == 0 ? 1 : total, 0);
+  RETURN_VAL(result);
 }
 
 DEF_PRIMITIVE(list_insert)
@@ -1437,6 +1486,7 @@ void liodasInitializeCore(LiodasVM* vm)
   PRIMITIVE(vm->listClass, "clear()", list_clear);
   PRIMITIVE(vm->listClass, "count", list_count);
   PRIMITIVE(vm->listClass, "insert(_,_)", list_insert);
+  PRIMITIVE(vm->listClass, "joinStrings_(_)", list_joinStrings);
   PRIMITIVE(vm->listClass, "iterate(_)", list_iterate);
   PRIMITIVE(vm->listClass, "iteratorValue(_)", list_iteratorValue);
   PRIMITIVE(vm->listClass, "removeAt(_)", list_removeAt);

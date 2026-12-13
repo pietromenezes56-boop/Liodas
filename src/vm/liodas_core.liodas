@@ -390,6 +390,25 @@ class List is Sequence {
     return i+1
   }
 
+  join(sep) {
+    // Fast path: when every element is already a string, a C primitive
+    // concatenates everything in a single allocation.
+    var fast = joinStrings_(sep)
+    if (fast != null) return fast
+
+    // Fallback for lists containing non-string elements.
+    var first = true
+    var result = ""
+
+    for (element in this) {
+      if (!first) result = result + sep
+      first = false
+      result = result + element.toString
+    }
+
+    return result
+  }
+
   toString { "[%(join(", "))]" }
 
   +(other) {
@@ -515,4 +534,31 @@ class ClassAttributes {
     _methods = methods
   }
   toString { "attributes:%(_attributes) methods:%(_methods)" }
+}
+
+// Efficient string building: collects parts and joins them in one pass.
+// Prefer this over `s = s + part` in loops, which is O(n^2).
+class StringBuilder {
+  construct new() { _parts = [] }
+
+  add(obj) {
+    _parts.add(obj.toString)
+    return this
+  }
+
+  addString(string) {
+    _parts.add(string)
+    return this
+  }
+
+  join(sep) { _parts.join(sep) }
+
+  toString { join("") }
+
+  count { _parts.count }
+
+  clear() {
+    _parts.clear()
+    return this
+  }
 }
