@@ -1,3 +1,13 @@
+## Unreleased
+
+### Modules
+- Add `scene`: a pure-Liodas entity/scene system mirroring the Marae
+  Engine `Engine` API — entities, transforms, velocity/gravity, sphere
+  colliders with enter/stay/exit events, raycasts, hierarchy, lights,
+  particles, UI, camera, animation state, mockable input, audio voice
+  tracking, generic `getProp`/`setProp`/`getProps`, and script callbacks
+  via `Engine.setScript`/`Engine.update`/`Engine.fixedUpdate`.
+
 ## 0.4.0
 
 ### Language

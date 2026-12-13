@@ -113,6 +113,7 @@ OBJECTS += $(OBJDIR)/liodas_core.o
 OBJECTS += $(OBJDIR)/liodas_debug.o
 OBJECTS += $(OBJDIR)/liodas_opt_meta.o
 OBJECTS += $(OBJDIR)/liodas_opt_random.o
+OBJECTS += $(OBJDIR)/liodas_opt_scene.o
 OBJECTS += $(OBJDIR)/liodas_primitive.o
 OBJECTS += $(OBJDIR)/liodas_utils.o
 OBJECTS += $(OBJDIR)/liodas_value.o
@@ -182,6 +183,9 @@ $(OBJDIR)/liodas_opt_meta.o: ../../src/optional/liodas_opt_meta.c
 	@echo $(notdir $<)
 	$(SILENT) $(CC) $(ALL_CFLAGS) $(FORCE_INCLUDE) -o "$@" -MF "$(@:%.o=%.d)" -c "$<"
 $(OBJDIR)/liodas_opt_random.o: ../../src/optional/liodas_opt_random.c
+	@echo $(notdir $<)
+	$(SILENT) $(CC) $(ALL_CFLAGS) $(FORCE_INCLUDE) -o "$@" -MF "$(@:%.o=%.d)" -c "$<"
+$(OBJDIR)/liodas_opt_scene.o: ../../src/optional/liodas_opt_scene.c
 	@echo $(notdir $<)
 	$(SILENT) $(CC) $(ALL_CFLAGS) $(FORCE_INCLUDE) -o "$@" -MF "$(@:%.o=%.d)" -c "$<"
 $(OBJDIR)/liodas_compiler.o: ../../src/vm/liodas_compiler.c

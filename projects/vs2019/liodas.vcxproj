@@ -252,6 +252,7 @@
     <ClInclude Include="..\..\src\include\liodas.h" />
     <ClInclude Include="..\..\src\optional\liodas_opt_meta.h" />
     <ClInclude Include="..\..\src\optional\liodas_opt_random.h" />
+    <ClInclude Include="..\..\src\optional\liodas_opt_scene.h" />
     <ClInclude Include="..\..\src\vm\liodas_common.h" />
     <ClInclude Include="..\..\src\vm\liodas_compiler.h" />
     <ClInclude Include="..\..\src\vm\liodas_core.h" />
@@ -265,6 +266,7 @@
   <ItemGroup>
     <ClCompile Include="..\..\src\optional\liodas_opt_meta.c" />
     <ClCompile Include="..\..\src\optional\liodas_opt_random.c" />
+    <ClCompile Include="..\..\src\optional\liodas_opt_scene.c" />
     <ClCompile Include="..\..\src\vm\liodas_compiler.c" />
     <ClCompile Include="..\..\src\vm\liodas_core.c" />
     <ClCompile Include="..\..\src\vm\liodas_debug.c" />

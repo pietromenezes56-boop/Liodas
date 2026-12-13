@@ -213,7 +213,7 @@ import "engine" for Vec3       // may resolve to a native plugin!
 ```
 
 Built-in modules: `io`, `os`, `timer`, `scheduler`, `worker`, `random`,
-`meta`, `json`. Foreign/native classes come from plugins — see
+`meta`, `json`, `scene`. Foreign/native classes come from plugins — see
 [plugins.md](plugins.md).
 
 ```liodas
@@ -221,6 +221,36 @@ import "json" for Json
 var data = Json.parse("{\"a\": 1}")
 System.print(Json.stringify(data))
 ```
+
+## The `scene` module — entities, physics, and game logic
+
+`scene` is a pure-Liodas entity/scene system mirroring the `Engine` API
+used by the Marae Engine host. It runs fully in software — no renderer —
+for game logic, tests, and headless simulation.
+
+```liodas
+import "scene" for Engine
+
+var player = Engine.createEntity()
+Engine.setPosition(player, 0.0, 1.0, 0.0)
+Engine.setScript(player, {
+  "onStart": fn() { Engine.log("spawned") },
+  "onUpdate": fn(dt) { },
+  "onCollisionEnter": fn(other) { }
+}, {"speed": 5.0})   // serialized fields, read via Engine.field(id, name)
+
+Engine.update(dt)        // per-frame: onStart/onUpdate
+Engine.fixedUpdate(dt)   // physics step: velocity, gravity, collisions
+Engine.tick(dt)          // fixedUpdate + update
+```
+
+Highlights: transform get/set (position, Euler degrees, quaternion,
+scale), velocity/mass/gravity, sphere colliders with
+enter/stay/exit events, `raycast` → `[id, point, normal, dist]`,
+hierarchy via `setParent`, lights/particles/UI/camera/animation property
+bags (~59 props via `getProp`/`setProp`/`getProps`), mockable input
+(`mockInput`/`mockAxis`), audio voice tracking, `findPath`, and
+`createEntity`/`spawn`/`destroy`.
 
 ## Foreign classes (native plugins)
 

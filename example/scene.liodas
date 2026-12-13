@@ -1,0 +1,73 @@
+import "scene" for Engine
+
+System.print("count=%(Engine.entityCount())")
+
+var a = Engine.createEntity()
+var b = Engine.spawn("Cube", 5.0, 0.0, 0.0)
+System.print("ids=%(a) %(b) count=%(Engine.entityCount())")
+
+Engine.setName(a, "Player")
+Engine.setPosition(a, 1.0, 2.0, 3.0)
+Engine.setEuler(a, 0.0, 90.0, 0.0)
+Engine.setVelocity(a, 1.0, 0.0, 0.0)
+Engine.setUseGravity(a, true)
+Engine.setMass(a, 2.5)
+
+System.print("pos=%(Engine.getPosition(a))")
+System.print("name=%(Engine.getName(a)) euler=%(Engine.getEuler(a))")
+System.print("quat=%(Engine.getRotation(a))")
+System.print("vel=%(Engine.getVelocity(a)) mass=%(Engine.getMass(a))")
+
+System.print("setParent=%(Engine.setParent(b, a))")
+System.print("parent of b=%(Engine.getParent(b))")
+
+var hit = Engine.raycast(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 100.0)
+System.print("raycast hit id=%(hit[0]) dist=%(hit[3])")
+
+System.print("light=%(Engine.enableLight(a, 0))")
+System.print("lightColor=%(Engine.setLightColor(a, 1.0, 0.5, 0.0))")
+System.print("ui=%(Engine.enableUI(b, 1))")
+System.print("uiText=%(Engine.uiSetText(b, "HP: 100"))")
+System.print("particles=%(Engine.enableParticles(a))")
+System.print("cam=%(Engine.enableCamera(a))")
+System.print("anim=%(Engine.animPlay(a)) playing=%(Engine.animIsPlaying(a))")
+
+System.print("prop mass=%(Engine.getProp(a, "mass"))")
+System.print("prop light.intensity=%(Engine.getProp(a, "light.intensity"))")
+Engine.setProp(a, "light.intensity", 3.5)
+System.print("prop light.intensity=%(Engine.getProp(a, "light.intensity"))")
+System.print("props count=%(Engine.getProps(a).count)")
+
+Engine.mockInput("jump", true)
+System.print("action=%(Engine.inputAction("jump")) down=%(Engine.inputActionDown("jump"))")
+Engine.mockAxis("moveX", 0.7)
+System.print("axis=%(Engine.inputAxis("moveX"))")
+
+var v = Engine.playSound("sfx/hit.wav", 0.8, 1.0)
+System.print("voice=%(v) playing=%(Engine.soundPlaying(v))")
+System.print("stop=%(Engine.stopSound(v))")
+
+var log = []
+Engine.setScript(a, {
+  "onStart": fn() { log.add("start") },
+  "onUpdate": fn(dt) { log.add("upd") },
+  "onCollisionEnter": fn(other) { log.add("hit " + other.toString) }
+}, {"speed": 3.5, "label": "hero"})
+System.print("field speed=%(Engine.field(a, "speed"))")
+Engine.update(0.016)
+Engine.update(0.016)
+System.print("log=%(log)")
+System.print("time=%(Engine.time) dt=%(Engine.deltaTime)")
+
+Engine.setPosition(a, 5.0, 0.4, 0.0)
+Engine.setPosition(b, 5.0, 0.0, 0.0)
+Engine.fixedUpdate(0.016)
+Engine.fixedUpdate(0.016)
+System.print("after physics pos a=%(Engine.getPosition(a))")
+System.print("count=%(Engine.entityCount())")
+
+System.print("path=%(Engine.findPath(0.0,0.0,0.0, 1.0,2.0,3.0))")
+
+System.print("destroy b=%(Engine.destroy(b))")
+System.print("count=%(Engine.entityCount())")
+System.print("DONE")

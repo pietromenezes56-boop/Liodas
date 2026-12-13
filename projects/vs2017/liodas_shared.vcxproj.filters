@@ -21,6 +21,9 @@
     <ClInclude Include="..\..\src\optional\liodas_opt_random.h">
       <Filter>optional</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\optional\liodas_opt_scene.h">
+      <Filter>optional</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\vm\liodas_common.h">
       <Filter>vm</Filter>
     </ClInclude>
@@ -54,6 +57,9 @@
       <Filter>optional</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\optional\liodas_opt_random.c">
+      <Filter>optional</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\optional\liodas_opt_scene.c">
       <Filter>optional</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\vm\liodas_compiler.c">

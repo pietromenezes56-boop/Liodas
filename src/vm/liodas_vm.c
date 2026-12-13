@@ -15,6 +15,9 @@
 #if LIODAS_OPT_RANDOM
   #include "liodas_opt_random.h"
 #endif
+#if LIODAS_OPT_SCENE
+  #include "liodas_opt_scene.h"
+#endif
 
 #if LIODAS_DEBUG_TRACE_MEMORY || LIODAS_DEBUG_TRACE_GC
   #include <time.h>
@@ -333,6 +336,12 @@ static LiodasForeignMethodFn findForeignMethod(LiodasVM* vm,
       method = liodasRandomBindForeignMethod(vm, className, isStatic, signature);
     }
 #endif
+#if LIODAS_OPT_SCENE
+    if (method == NULL && strcmp(moduleName, "scene") == 0)
+    {
+      method = liodasSceneBindForeignMethod(vm, className, isStatic, signature);
+    }
+#endif
   }
 
   return method;
@@ -583,6 +592,14 @@ static void bindForeignClass(LiodasVM* vm, ObjClass* classObj, ObjModule* module
                                            classObj->name->value);
     }
 #endif
+#if LIODAS_OPT_SCENE
+    if (methods.allocate == NULL && methods.finalize == NULL &&
+        strcmp(module->name->value, "scene") == 0)
+    {
+      methods = liodasSceneBindForeignClass(vm, module->name->value,
+                                             classObj->name->value);
+    }
+#endif
   }
   
   Method method;
@@ -757,6 +774,9 @@ static Value importModule(LiodasVM* vm, Value name)
 #endif
 #if LIODAS_OPT_RANDOM
     if (strcmp(nameString->value, "random") == 0) result.source = liodasRandomSource();
+#endif
+#if LIODAS_OPT_SCENE
+    if (strcmp(nameString->value, "scene") == 0) result.source = liodasSceneSource();
 #endif
   }
   
