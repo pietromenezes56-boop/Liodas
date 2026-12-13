@@ -12,6 +12,9 @@ cd "$(dirname "$0")"
 
 CC=${CC:-cc}
 CFLAGS="-O2 -DNDEBUG -D_GNU_SOURCE -Wall -Wno-unused-function"
+# libuv and the module glue are I/O bound, not compute bound, so they are
+# compiled with -Os to keep the binary small without slowing the interpreter.
+CFLAGS_IO="-Os -DNDEBUG -D_GNU_SOURCE -Wall -Wno-unused-function"
 INCS="-I src/include -I src/vm -I src/optional -I cli -I module -I deps/libuv/include -I deps/libuv/src"
 OUT=bin
 OBJ=obj/linux
@@ -21,7 +24,7 @@ build_vm() {
 
   echo "== libuv =="
   for f in deps/libuv/src/*.c; do
-    "$CC" $CFLAGS $INCS -c "$f" -o "$OBJ/libuv/$(basename "$f" .c).o"
+    "$CC" $CFLAGS_IO $INCS -c "$f" -o "$OBJ/libuv/$(basename "$f" .c).o"
   done
   # Linux subset of src/unix (other platforms' files are not portable).
   for f in async core dl fs getaddrinfo getnameinfo linux-core \
@@ -29,7 +32,7 @@ build_vm() {
            process procfs-exepath pthread-fixes proctitle \
            random-devurandom random-getrandom random-sysctl-linux signal \
            stream sysinfo-loadavg tcp thread tty udp; do
-    "$CC" $CFLAGS $INCS -c "deps/libuv/src/unix/$f.c" -o "$OBJ/libuv/unix_$f.o"
+    "$CC" $CFLAGS_IO $INCS -c "deps/libuv/src/unix/$f.c" -o "$OBJ/libuv/unix_$f.o"
   done
 
   echo "== liodas VM =="
@@ -42,8 +45,8 @@ build_vm() {
            module/io.c module/json.c module/os.c module/scheduler.c module/timer.c \
            module/repl.c module/worker.c; do
     name=$(basename "$f" .c)
-    case "$f" in cli/*) dir=cli ;; *) dir=module ;; esac
-    "$CC" $CFLAGS $INCS -c "$f" -o "$OBJ/$dir/$name.o"
+    case "$f" in cli/*) dir=cli; flags=$CFLAGS ;; *) dir=module; flags=$CFLAGS_IO ;; esac
+    "$CC" $flags $INCS -c "$f" -o "$OBJ/$dir/$name.o"
   done
 
   echo "== link =="

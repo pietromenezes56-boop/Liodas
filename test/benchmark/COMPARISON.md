@@ -7,15 +7,15 @@ source with `gcc -O2` (Lua 5.4.7, Python 3.14 system build, Liodas `main`).
 
 | | Size | Notes |
 |---|---:|---|
-| **Liodas** (`bin/liodas`, Linux) | **555 KB** (493 KB stripped) | VM + full stdlib (io, os, timer, scheduler, worker, json, random, meta) + static libuv |
-| **Liodas** (`liodas.exe`, Windows) | **514 KB** | same feature set |
+| **Liodas** (`bin/liodas`, Linux) | **513 KB** (452 KB stripped) | VM + full stdlib (io, os, timer, scheduler, worker, json, random, meta) + static libuv; libuv/module glue at `-Os`, VM at `-O2` |
+| **Liodas** (`liodas.exe`, Windows) | **~500 KB** | same feature set, same hybrid flags |
 | **Liodas** (`web/liodas.js`, WASM) | **230 KB** | single-file, runs in browser/Node |
 | **Lua 5.4.7** | **327 KB** (293 KB stripped) | bare interpreter, minimal stdlib |
 | **Python 3.14** | **7.5 MB** binary + ~30 MB stdlib | interpreter + full stdlib |
 
-Liodas is ~1.7x Lua's binary while shipping far more functionality (the WASM
+Liodas is ~1.6x Lua's binary while shipping far more functionality (the WASM
 build proves the core alone is smaller than Lua). Against Python it is
-roughly **14x smaller** on the binary and ~70x smaller counting stdlib.
+roughly **15x smaller** on the binary and ~70x smaller counting stdlib.
 
 ## 2. Startup / cold-start latency
 
