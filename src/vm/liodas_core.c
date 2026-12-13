@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <float.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -355,6 +356,56 @@ DEF_PRIMITIVE(list_count)
 //
 // If any element is not a string, returns NULL_VAL so the caller can fall
 // back to the generic (slower) join that calls toString on each element.
+// Formats [value] exactly like Num.toString would, writing into [buffer]
+// (which must hold at least 24 bytes) and returning the length. Returns -1
+// for values that are not numbers.
+static int joinFormatNum(char* buffer, double value)
+{
+  // Same edge cases as liodasNumToString: libc output for NaN/infinity is
+  // not portable, so handle them explicitly.
+  if (isnan(value)) { memcpy(buffer, "nan", 3); return 3; }
+  if (isinf(value))
+  {
+    if (value > 0.0) { memcpy(buffer, "infinity", 8); return 8; }
+    memcpy(buffer, "-infinity", 9); return 9;
+  }
+  return sprintf(buffer, "%.14g", value);
+}
+
+// Returns the length [element] will occupy in the joined string, or -1 if
+// the element is not a type the fast path can handle (caller falls back).
+static int joinElementLength(Value element, char* scratch)
+{
+  if (IS_STRING(element)) return (int)AS_STRING(element)->length;
+  if (IS_NUM(element)) return joinFormatNum(scratch, AS_NUM(element));
+  if (element == TRUE_VAL) return 4;   // "true"
+  if (IS_FALSE(element)) return 5;     // "false"
+  if (IS_NULL(element)) return 4;      // "null"
+  return -1;
+}
+
+// Copies the string form of [element] into [p], returning the end pointer.
+static char* joinElementWrite(char* p, Value element)
+{
+  if (IS_STRING(element))
+  {
+    ObjString* s = AS_STRING(element);
+    memcpy(p, s->value, s->length);
+    return p + s->length;
+  }
+  if (IS_NUM(element))
+  {
+    char buf[24];
+    int n = joinFormatNum(buf, AS_NUM(element));
+    memcpy(p, buf, (size_t)n);
+    return p + n;
+  }
+  if (element == TRUE_VAL) { memcpy(p, "true", 4); return p + 4; }
+  if (IS_FALSE(element)) { memcpy(p, "false", 5); return p + 5; }
+  memcpy(p, "null", 4);  // IS_NULL
+  return p + 4;
+}
+
 DEF_PRIMITIVE(list_joinStrings)
 {
   ObjList* list = AS_LIST(args[0]);
@@ -369,11 +420,16 @@ DEF_PRIMITIVE(list_joinStrings)
   int count = list->elements.count;
   Value* elements = list->elements.data;
 
+  // Strings, numbers, booleans, and null have fixed string forms that match
+  // their toString methods, so they can all be joined in one pass. Anything
+  // else (instances with custom toString, etc.) falls back to the caller.
   size_t total = 0;
+  char scratch[24];
   for (int i = 0; i < count; i++)
   {
-    if (!IS_STRING(elements[i])) RETURN_VAL(NULL_VAL);
-    total += AS_STRING(elements[i])->length;
+    int len = joinElementLength(elements[i], scratch);
+    if (len < 0) RETURN_VAL(NULL_VAL);
+    total += (size_t)len;
   }
   if (count > 1) total += sepLen * (size_t)(count - 1);
 
@@ -382,9 +438,7 @@ DEF_PRIMITIVE(list_joinStrings)
   char* p = buffer;
   for (int i = 0; i < count; i++)
   {
-    ObjString* s = AS_STRING(elements[i]);
-    memcpy(p, s->value, s->length);
-    p += s->length;
+    p = joinElementWrite(p, elements[i]);
     if (i < count - 1 && sepLen > 0)
     {
       memcpy(p, sep, sepLen);

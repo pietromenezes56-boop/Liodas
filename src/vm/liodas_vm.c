@@ -52,7 +52,7 @@ void liodasInitConfiguration(LiodasConfiguration* config)
   config->errorFn = NULL;
   config->initialHeapSize = 1024 * 1024 * 10;
   config->minHeapSize = 1024 * 1024;
-  config->heapGrowthPercent = 50;
+  config->heapGrowthPercent = 150;
   config->userData = NULL;
 }
 

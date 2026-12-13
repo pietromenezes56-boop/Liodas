@@ -3,5 +3,5 @@
 export HOME=/mnt/c/Users/drika
 source /mnt/c/Users/drika/emsdk/emsdk_env.sh >/dev/null 2>&1
 export PATH="/mnt/c/Users/drika/emsdk/upstream/emscripten:/mnt/c/Users/drika/emsdk/node/24.19.0_64bit/bin:$PATH"
-cd /mnt/c/Users/drika/Downloads/wren-main/wren-main
+cd "$(dirname "$0")"
 exec "$@"
