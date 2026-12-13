@@ -131,9 +131,36 @@ var range = 1..10        // inclusive; 1...10 exclusive
 ### List / Sequence
 
 `add`, `addAll`, `insert`, `removeAt`, `clear`, `count`, `isEmpty`,
-`contains`, `indexOf`, `join(sep)`, `sort`, iteration, `+`, `*`.
+`contains`, `indexOf`, `join(sep)`, `sort`, `pop`, `shift`, `reverse`,
+`fill`, `flatten`, `chunked(n)`, iteration, `+`, `*`.
+
+Sequences also have: `all(f)`, `any(f)`, `find(f)`, `first`, `last`,
+`map(f)`, `flatMap(f)`, `where(f)`, `skip(n)`, `take(n)`, `reduce`,
+`sum`, `min`, `max`, `sorted()`, `sorted(comparer)`, `toList`.
 
 `join` uses an O(n) C fast path when all elements are strings.
+
+### String
+
+`split`, `replace`, `trim`/`trimStart`/`trimEnd` (+ `chars` variants),
+`strip`, `contains`, `indexOf`, `startsWith`, `endsWith`, `toLower`,
+`toUpper`, `capitalize`, `padLeft(w, pad)`, `padRight(w, pad)`,
+`reverse`, `removeAt(i)`, `isEmpty`, `isBlank`, `*` (repeat),
+`bytes`/`codePoints` sequences.
+
+### Num
+
+Arithmetic, comparison, bitwise, `abs`, `sqrt`, `floor`, `ceil`,
+`truncate`, `round`, `min`, `max`, `clamp`, `pow`, `sign`,
+`isInteger`, `isNan`, `isInfinity`, `fraction`, `atan2`, trig,
+`isEven`, `isOdd`, `toRadians`, `toDegrees`.
+
+### Map
+
+`{key: value}` literals, `[key]` access, `addAll`, `clear`, `count`,
+`containsKey`, `remove`, `merge(other)`, `getOrDefault(key, fallback)`,
+`keys`, `values`, `toString`. Iterating a map yields `MapEntry`
+objects (`.key` / `.value`).
 
 ### StringBuilder
 
@@ -149,11 +176,9 @@ sb.count             // number of parts
 sb.clear()
 ```
 
-### Map
+### Map (continued)
 
-`{key: value}` literals, `[key]` access, `addAll`, `clear`, `count`,
-`containsKey`, `remove`, iteration over keys. Keys must be value types
-(num, bool, null, string, range, class).
+Keys must be value types (num, bool, null, string, range, class).
 
 ### Fiber (coroutines)
 
@@ -188,8 +213,14 @@ import "engine" for Vec3       // may resolve to a native plugin!
 ```
 
 Built-in modules: `io`, `os`, `timer`, `scheduler`, `worker`, `random`,
-`meta`. Foreign/native classes come from plugins — see
+`meta`, `json`. Foreign/native classes come from plugins — see
 [plugins.md](plugins.md).
+
+```liodas
+import "json" for Json
+var data = Json.parse("{\"a\": 1}")
+System.print(Json.stringify(data))
+```
 
 ## Foreign classes (native plugins)
 

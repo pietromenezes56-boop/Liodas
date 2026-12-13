@@ -370,6 +370,25 @@ LiodasInterpretResult runFile(const char* path)
   return result;
 }
 
+LiodasInterpretResult runSource(const char* moduleName, const char* source)
+{
+  rootDirectory = (char*)".";
+  initVM();
+
+  LiodasInterpretResult result = liodasInterpret(vm, moduleName, source);
+
+  if (afterLoadFn != NULL) afterLoadFn(vm);
+
+  if (result == LIODAS_RESULT_SUCCESS)
+  {
+    uv_run(loop, UV_RUN_DEFAULT);
+  }
+
+  freeVM();
+
+  return result;
+}
+
 LiodasInterpretResult runRepl()
 {
   // This cast is safe since we don't try to free the string later.

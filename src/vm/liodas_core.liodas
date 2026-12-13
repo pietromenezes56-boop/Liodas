@@ -2,7 +2,15 @@ class Bool {}
 class Fiber {}
 class Fn {}
 class Null {}
-class Num {}
+class Num {
+  isEven { this % 2 == 0 }
+
+  isOdd { !isEven }
+
+  toRadians { this * 0.017453292519943295 }
+
+  toDegrees { this * 57.29577951308232 }
+}
 
 class Sequence {
   all(f) {
@@ -141,6 +149,45 @@ class Sequence {
     }
     return result
   }
+
+  // First element matching `f`, or null.
+  find(f) {
+    for (element in this) {
+      if (f.call(element)) return element
+    }
+    return null
+  }
+
+  first {
+    var iter = iterate(null)
+    return iter ? iteratorValue(iter) : null
+  }
+
+  last {
+    var result = null
+    var iter = iterate(null)
+    while (iter) {
+      result = iteratorValue(iter)
+      iter = iterate(iter)
+    }
+    return result
+  }
+
+  // Like map(), but flattens one level: each f(element) must be a sequence.
+  flatMap(f) {
+    var result = []
+    for (element in this) {
+      for (sub in f.call(element)) {
+        result.add(sub)
+      }
+    }
+    return result
+  }
+
+  // Eagerly sorts into a new list; `f` is an optional comparer like List.sort.
+  sorted() { toList.sort() }
+
+  sorted(comparer) { toList.sort(comparer) }
 }
 
 class MapSequence is Sequence {
@@ -310,6 +357,72 @@ class String is Sequence {
     return this[start..end]
   }
 
+  isEmpty { count == 0 }
+
+  isBlank { trim().isEmpty }
+
+  toLower {
+    var result = ""
+    for (cp in codePoints) {
+      if (cp >= 65 && cp <= 90) cp = cp + 32
+      result = result + String.fromCodePoint(cp)
+    }
+    return result
+  }
+
+  toUpper {
+    var result = ""
+    for (cp in codePoints) {
+      if (cp >= 97 && cp <= 122) cp = cp - 32
+      result = result + String.fromCodePoint(cp)
+    }
+    return result
+  }
+
+  capitalize {
+    if (isEmpty) return this
+    return this[0].toUpper + this[1..-1].toLower
+  }
+
+  padLeft(width, pad = null) {
+    pad = pad == null ? " " : pad.toString
+    if (pad.isEmpty) Fiber.abort("Pad must be a non-empty string.")
+    var missing = width - count
+    if (missing <= 0) return this
+    var padding = ""
+    while (padding.count < missing) padding = padding + pad
+    return padding[0...missing] + this
+  }
+
+  padRight(width, pad = null) {
+    pad = pad == null ? " " : pad.toString
+    if (pad.isEmpty) Fiber.abort("Pad must be a non-empty string.")
+    var missing = width - count
+    if (missing <= 0) return this
+    var padding = ""
+    while (padding.count < missing) padding = padding + pad
+    return this + padding[0...missing]
+  }
+
+  reverse {
+    if (isEmpty) return this
+    var result = ""
+    var cps = codePoints.toList
+    for (i in (cps.count - 1)..0) {
+      result = result + String.fromCodePoint(cps[i])
+    }
+    return result
+  }
+
+  // Removes the code point at `index` and returns the new string.
+  removeAt(index) {
+    if (index < 0) index = index + count
+    if (index < 0 || index >= count) {
+      Fiber.abort("Index out of bounds.")
+    }
+    return this[0...index] + this[(index + 1)..-1]
+  }
+
   *(count) {
     if (!(count is Num) || !count.isInteger || count < 0) {
       Fiber.abort("Count must be a non-negative integer.")
@@ -411,6 +524,78 @@ class List is Sequence {
 
   toString { "[%(join(", "))]" }
 
+  // Removes and returns the last element.
+  pop {
+    if (isEmpty) Fiber.abort("Can't pop from an empty list.")
+    return removeAt(count - 1)
+  }
+
+  // Removes and returns the first element.
+  shift {
+    if (isEmpty) Fiber.abort("Can't shift from an empty list.")
+    return removeAt(0)
+  }
+
+  // Reverses in place and returns this.
+  reverse {
+    var i = 0
+    var j = count - 1
+    while (i < j) {
+      var t = this[i]
+      this[i] = this[j]
+      this[j] = t
+      i = i + 1
+      j = j - 1
+    }
+    return this
+  }
+
+  // Fills a range with `value` (inclusive bounds, negatives allowed).
+  fill(value, start = 0, end = -1) {
+    var n = count
+    if (start < 0) start = start + n
+    if (end < 0) end = end + n
+    if (start < 0) start = 0
+    if (end >= n) end = n - 1
+    var i = start
+    while (i <= end) {
+      this[i] = value
+      i = i + 1
+    }
+    return this
+  }
+
+  // Recursively flattens nested lists into a new flat list.
+  flatten {
+    var result = []
+    for (element in this) {
+      if (element is List) {
+        result.addAll(element.flatten)
+      } else {
+        result.add(element)
+      }
+    }
+    return result
+  }
+
+  // Splits into a list of lists of at most `size` elements.
+  chunked(size) {
+    if (!(size is Num) || !size.isInteger || size < 1) {
+      Fiber.abort("Size must be a positive integer.")
+    }
+    var result = []
+    var chunk = []
+    for (element in this) {
+      chunk.add(element)
+      if (chunk.count == size) {
+        result.add(chunk)
+        chunk = []
+      }
+    }
+    if (!chunk.isEmpty) result.add(chunk)
+    return result
+  }
+
   +(other) {
     var result = this[0..-1]
     for (element in other) {
@@ -456,6 +641,20 @@ class Map is Sequence {
     return MapEntry.new(
         keyIteratorValue_(iterator),
         valueIteratorValue_(iterator))
+  }
+
+  // Copies all entries from `other` into this map and returns this.
+  merge(other) {
+    if (!(other is Map)) Fiber.abort("Argument must be a map.")
+    for (entry in other) {
+      this[entry.key] = entry.value
+    }
+    return this
+  }
+
+  // Returns the value for `key`, or `fallback` if absent.
+  getOrDefault(key, fallback) {
+    return containsKey(key) ? this[key] : fallback
   }
 }
 

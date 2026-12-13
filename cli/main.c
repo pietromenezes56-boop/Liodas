@@ -9,11 +9,14 @@ int main(int argc, const char* argv[])
 {
   if (argc == 2 && strcmp(argv[1], "--help") == 0)
   {
-    printf("Usage: liodas [file] [arguments...]\n");
+    printf("Usage: liodas [options] [file] [arguments...]\n");
     printf("\n");
-    printf("Optional arguments:\n");
-    printf("  --help     Show command line usage\n");
-    printf("  --version  Show version\n");
+    printf("Options:\n");
+    printf("  -e <code>   Execute the given source code and exit\n");
+    printf("  --help      Show command line usage\n");
+    printf("  --version   Show version\n");
+    printf("\n");
+    printf("With no file, starts the interactive REPL.\n");
     return 0;
   }
 
@@ -23,16 +26,27 @@ int main(int argc, const char* argv[])
     return 0;
   }
 
-  osSetArguments(argc, argv);
-
   LiodasInterpretResult result;
-  if (argc == 1)
+
+  if (argc >= 3 && strcmp(argv[1], "-e") == 0)
   {
-    result = runRepl();
+    // Inline script: join all remaining args? No — only argv[2] is the code,
+    // matching `python -c`/`lua -e`. Extra args go to the script.
+    osSetArguments(argc - 2, argv + 2);
+    result = runSource("<cmdline>", argv[2]);
   }
   else
   {
-    result = runFile(argv[1]);
+    osSetArguments(argc, argv);
+
+    if (argc == 1)
+    {
+      result = runRepl();
+    }
+    else
+    {
+      result = runFile(argv[1]);
+    }
   }
 
   // Exit with an error code if the script failed.

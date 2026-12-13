@@ -7,6 +7,10 @@
 // Executes the Liodas script at [path] in a new VM.
 LiodasInterpretResult runFile(const char* path);
 
+// Executes [source] as a module named [moduleName] in a new VM.
+// Used by `liodas -e` for inline scripts.
+LiodasInterpretResult runSource(const char* moduleName, const char* source);
+
 // Runs the Liodas interactive REPL.
 LiodasInterpretResult runRepl();
 
