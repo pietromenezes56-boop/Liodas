@@ -50,3 +50,6 @@ ipch/
 /wren_modules/**/*.dylib
 /wren_modules/**/*.lib
 /wren_modules/**/*.exp
+
+# WASM build artifacts
+/web/wren.wasm
