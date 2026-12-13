@@ -463,8 +463,8 @@ static bool findEntry(MapEntry* entries, uint32_t capacity, Value key,
   if (capacity == 0) return false;
   
   // Figure out where to insert it in the table. Use open addressing and
-  // basic linear probing.
-  uint32_t startIndex = hashValue(key) % capacity;
+  // basic linear probing. Capacity is always a power of two.
+  uint32_t startIndex = hashValue(key) & (capacity - 1);
   uint32_t index = startIndex;
   
   // If we pass a tombstone and don't end up finding the key, its entry will
@@ -505,7 +505,7 @@ static bool findEntry(MapEntry* entries, uint32_t capacity, Value key,
     }
     
     // Try the next slot.
-    index = (index + 1) % capacity;
+    index = (index + 1) & (capacity - 1);
   }
   while (index != startIndex);
   

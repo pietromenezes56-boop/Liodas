@@ -3026,6 +3026,18 @@ static void subscript(Compiler* compiler, bool canAssign)
     expression(compiler);
   }
 
+  // Single-index subscripts get dedicated opcodes with inline fast paths in
+  // the VM for lists and maps. Multi-argument subscripts use a normal call.
+  if ((signature.type == SIG_SUBSCRIPT && signature.arity == 1) ||
+      (signature.type == SIG_SUBSCRIPT_SETTER && signature.arity == 2))
+  {
+    int symbol = signatureSymbol(compiler, &signature);
+    emitByte(compiler, signature.type == SIG_SUBSCRIPT
+        ? CODE_SUBSCR : CODE_SUBSCR_SET);
+    emitShort(compiler, symbol);
+    return;
+  }
+
   callSignature(compiler, CODE_CALL_0, &signature);
 }
 
@@ -3468,6 +3480,8 @@ static int getByteCountForArguments(const uint8_t* bytecode,
     case CODE_METHOD_STATIC:
     case CODE_IMPORT_MODULE:
     case CODE_IMPORT_VARIABLE:
+    case CODE_SUBSCR:
+    case CODE_SUBSCR_SET:
       return 2;
 
     case CODE_SUPER_0:

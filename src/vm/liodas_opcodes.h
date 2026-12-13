@@ -117,6 +117,15 @@ OPCODE(SUPER_14, -14)
 OPCODE(SUPER_15, -15)
 OPCODE(SUPER_16, -16)
 
+// Subscript read `receiver[index]`. The operand is the method symbol for
+// `[_]`, used as a fallback when the receiver isn't a built-in type with a
+// fast path. Stack effect assumes the common 1-argument case.
+OPCODE(SUBSCR, -1)
+
+// Subscript write `receiver[index] = value`. The operand is the method
+// symbol for `[_]=(_)`, used as a fallback.
+OPCODE(SUBSCR_SET, -2)
+
 // Jump the instruction pointer [arg] forward.
 OPCODE(JUMP, 0)
 

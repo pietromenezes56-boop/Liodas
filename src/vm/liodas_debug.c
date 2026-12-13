@@ -232,6 +232,22 @@ static int dumpInstruction(LiodasVM* vm, ObjFn* fn, int i, int* lastLine)
       break;
     }
 
+    case CODE_SUBSCR:
+    {
+      int symbol = READ_SHORT();
+      printf("%-16s %5d '%s'\n", "SUBSCR", symbol,
+             vm->methodNames.data[symbol]->value);
+      break;
+    }
+
+    case CODE_SUBSCR_SET:
+    {
+      int symbol = READ_SHORT();
+      printf("%-16s %5d '%s'\n", "SUBSCR_SET", symbol,
+             vm->methodNames.data[symbol]->value);
+      break;
+    }
+
     case CODE_JUMP:
     {
       int offset = READ_SHORT();

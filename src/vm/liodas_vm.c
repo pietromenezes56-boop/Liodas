@@ -1013,6 +1013,90 @@ static LiodasInterpretResult runInterpreter(LiodasVM* vm, register ObjFiber* fib
       classObj = liodasGetClassInline(vm, args[0]);
       goto completeCall;
 
+    CASE_CODE(SUBSCR):
+    {
+      // `receiver[index]`. Fast paths for lists and maps; anything else
+      // falls back to invoking the `[_]` method so error behavior is
+      // identical to a regular call.
+      symbol = READ_SHORT();
+      numArgs = 2;
+      args = fiber->stackTop - numArgs;
+
+      Value receiver = args[0];
+      Value index = args[1];
+
+      if (IS_OBJ(receiver))
+      {
+        ObjClass* cls = AS_OBJ(receiver)->classObj;
+
+        if (cls == vm->listClass && IS_NUM(index))
+        {
+          double di = AS_NUM(index);
+          uint32_t count = AS_LIST(receiver)->elements.count;
+          if (di >= -(double)count && di < (double)count &&
+              di == (double)(int64_t)di)
+          {
+            uint32_t i = di < 0 ? (uint32_t)(count + di) : (uint32_t)di;
+            args[0] = AS_LIST(receiver)->elements.data[i];
+            fiber->stackTop = args + 1;
+            DISPATCH();
+          }
+        }
+        else if (cls == vm->mapClass && liodasMapIsValidKey(index))
+        {
+          Value v = liodasMapGet(AS_MAP(receiver), index);
+          args[0] = IS_UNDEFINED(v) ? NULL_VAL : v;
+          fiber->stackTop = args + 1;
+          DISPATCH();
+        }
+      }
+
+      classObj = liodasGetClassInline(vm, receiver);
+      goto completeCall;
+    }
+
+    CASE_CODE(SUBSCR_SET):
+    {
+      // `receiver[index] = value`. Same fast paths as SUBSCR.
+      symbol = READ_SHORT();
+      numArgs = 3;
+      args = fiber->stackTop - numArgs;
+
+      Value receiver = args[0];
+      Value index = args[1];
+      Value value = args[2];
+
+      if (IS_OBJ(receiver))
+      {
+        ObjClass* cls = AS_OBJ(receiver)->classObj;
+
+        if (cls == vm->listClass && IS_NUM(index))
+        {
+          double di = AS_NUM(index);
+          uint32_t count = AS_LIST(receiver)->elements.count;
+          if (di >= -(double)count && di < (double)count &&
+              di == (double)(int64_t)di)
+          {
+            uint32_t i = di < 0 ? (uint32_t)(count + di) : (uint32_t)di;
+            AS_LIST(receiver)->elements.data[i] = value;
+            args[0] = value;
+            fiber->stackTop = args + 1;
+            DISPATCH();
+          }
+        }
+        else if (cls == vm->mapClass && liodasMapIsValidKey(index))
+        {
+          liodasMapSet(vm, AS_MAP(receiver), index, value);
+          args[0] = value;
+          fiber->stackTop = args + 1;
+          DISPATCH();
+        }
+      }
+
+      classObj = liodasGetClassInline(vm, receiver);
+      goto completeCall;
+    }
+
     CASE_CODE(SUPER_0):
     CASE_CODE(SUPER_1):
     CASE_CODE(SUPER_2):

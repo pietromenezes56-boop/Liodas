@@ -187,10 +187,11 @@ static inline void liodasCallFunction(LiodasVM* vm, ObjFiber* fiber,
     fiber->frameCapacity = max;
   }
   
-  // Grow the stack if needed.
+  // Grow the stack if needed. The common case (enough capacity) is checked
+  // here so we avoid a function call on every invocation.
   int stackSize = (int)(fiber->stackTop - fiber->stack);
   int needed = stackSize + closure->fn->maxSlots;
-  liodasEnsureStack(vm, fiber, needed);
+  if (fiber->stackCapacity < needed) liodasEnsureStack(vm, fiber, needed);
   
   liodasAppendCallFrame(vm, fiber, closure, fiber->stackTop - numArgs);
 }
