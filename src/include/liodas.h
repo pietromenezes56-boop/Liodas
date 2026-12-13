@@ -27,6 +27,12 @@
   #endif
 #endif //LIODAS_API
 
+// The entire API has C linkage so it can be called from C++ (plugins and
+// embedders) without name mangling.
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // A single virtual machine for executing Liodas code.
 //
 // Liodas has no global state, so all state stored by a running interpreter lives
@@ -550,5 +556,9 @@ LIODAS_API void* liodasGetUserData(LiodasVM* vm);
 
 // Sets user data associated with the LiodasVM.
 LIODAS_API void liodasSetUserData(LiodasVM* vm, void* userData);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

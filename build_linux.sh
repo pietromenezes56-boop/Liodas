@@ -3,7 +3,8 @@
 #
 # Usage:
 #   ./build_linux.sh            # build everything
-#   ./build_linux.sh plugin     # only (re)build liodas_modules/engine/engine.so
+#   ./build_linux.sh plugin     # only (re)build the C plugin engine.so
+#   ./build_linux.sh plugincpp  # only (re)build the C++ plugin engine_cpp.so
 #
 # Requires: gcc/clang, POSIX threads. On macOS use clang; -ldl may be absent.
 set -e
@@ -59,11 +60,20 @@ build_plugin() {
   "$CC" $CFLAGS $INCS -fPIC -shared plugin/engine.c -o liodas_modules/engine/engine.so
 }
 
+build_plugin_cpp() {
+  mkdir -p liodas_modules/engine_cpp
+  echo "== engine_cpp plugin (C++) =="
+  CXX=${CXX:-c++}
+  "$CXX" -O2 -DNDEBUG -fPIC -shared -I src/include \
+    plugin/engine_cpp.cpp -o liodas_modules/engine_cpp/engine_cpp.so
+}
+
 case "${1:-all}" in
-  all)    build_vm; build_plugin ;;
-  vm)     build_vm ;;
-  plugin) build_plugin ;;
-  *)      echo "usage: $0 [all|vm|plugin]" >&2; exit 64 ;;
+  all)       build_vm; build_plugin; build_plugin_cpp ;;
+  vm)        build_vm ;;
+  plugin)    build_plugin ;;
+  plugincpp) build_plugin_cpp ;;
+  *)      echo "usage: $0 [all|vm|plugin|plugincpp]" >&2; exit 64 ;;
 esac
 
 echo "Done. Run: $OUT/liodas demo/plugin.liodas"

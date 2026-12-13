@@ -57,7 +57,8 @@ Note: `toString` is looked up as a getter (no parentheses) — declare it as
 
 ## Writing a plugin
 
-Plugins link against the Liodas C API. Two supported targets:
+Plugins link against the Liodas C API (`src/include/liodas.h`, which has C
+linkage so it works from C and C++). Two supported targets:
 
 - **Inside `liodas.exe`**: compile with `lib/liodas_host.lib` (the import
   library generated when the CLI is linked). See `build_plugin.bat`.
@@ -88,11 +89,72 @@ PLUGIN_EXPORT void liodasf_engine_Vec3_s_new________(LiodasVM* vm)
 }
 ```
 
+## C++ plugins
+
+`src/include/liodas_plugin.h` is a convenience header for C and C++ plugin
+authors. It provides:
+
+- `LIODAS_PLUGIN_EXPORT` — the platform export macro.
+- `LIODAS_PLUGIN_FN(name)` — declares an entry point with correct linkage
+  (`extern "C"` is **required** in C++; this macro does it for you).
+- Short slot helpers: `lpNum`, `lpBool`, `lpString`, `lpForeign`,
+  `lpRetNum`, `lpRetBool`, `lpRetNull`, `lpRetString`.
+- C++ helpers in `namespace liodas`: `liodas::Foreign<T>`,
+  `liodas::NewForeign<T>`, `liodas::Num/Bool/String`, `liodas::Ret*`.
+
+Example (see `plugin/engine_cpp.cpp` — a `Particles` class backed by
+`std::vector`, built by `build_plugin_cpp.bat`, demoed by
+`demo/plugin_cpp.liodas`):
+
+```cpp
+#include "liodas_plugin.h"
+#include <vector>
+
+class Particles {
+public:
+  explicit Particles(size_t capacity) : _v(capacity) {}
+  void step(double dt) { /* ... */ }
+  size_t count() const { return _v.size(); }
+private:
+  std::vector<double> _v;
+};
+
+LIODAS_PLUGIN_FN(liodasfc_engine_cpp_Particles)
+{
+  liodas::NewForeign<Particles>(vm);   // raw storage, ctor runs in new_
+}
+
+extern "C" LIODAS_PLUGIN_EXPORT void
+liodasffd_engine_cpp_Particles(void* data)
+{
+  static_cast<Particles*>(data)->~Particles();  // let std::vector free
+}
+
+LIODAS_PLUGIN_FN(liodasf_engine_cpp_Particles_s_new________)
+{
+  auto* p = liodas::NewForeign<Particles>(vm);
+  new (p) Particles((size_t)lpNum(vm, 1));      // placement new
+}
+
+LIODAS_PLUGIN_FN(liodasf_engine_cpp_Particles_i_step__)
+{
+  liodas::Foreign<Particles>(vm, 0)->step(lpNum(vm, 1));
+  lpRetNull(vm);
+}
+```
+
+C++ objects with non-trivial constructors need the allocate/construct and
+finalize/destroy split shown above: `<allocate>` only reserves raw memory,
+`new_` placement-news the object, and `<finalize>` runs the destructor.
+
+On Linux/macOS, `build_linux.sh plugincpp` builds `engine_cpp.so` with `c++`.
+
 ## Building
 
 ```bat
-build_cli.bat       rem builds bin\liodas.exe + lib\liodas_host.lib
-build_plugin.bat    rem builds liodas_modules\engine\engine.dll
+build_cli.bat         rem builds bin\liodas.exe + lib\liodas_host.lib
+build_plugin.bat      rem builds liodas_modules\engine\engine.dll (C)
+build_plugin_cpp.bat  rem builds liodas_modules\engine_cpp\engine_cpp.dll (C++)
 ```
 
 ## Limitations (v1)
