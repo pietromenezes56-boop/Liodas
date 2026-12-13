@@ -1,5 +1,5 @@
-#include "wren.h"
+#include "liodas.h"
 
 void resetStackAfterForeignConstructBindClass(
-    const char* className, WrenForeignClassMethods* methods);
-int resetStackAfterForeignConstructRunTests(WrenVM* vm);
+    const char* className, LiodasForeignClassMethods* methods);
+int resetStackAfterForeignConstructRunTests(LiodasVM* vm);

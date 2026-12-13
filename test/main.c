@@ -4,17 +4,17 @@
 #include <stdio.h>
 #include <string.h>
 
-static WrenVM* vm = NULL;
+static LiodasVM* vm = NULL;
 
 //This is a simple test runner that serves one purpose:
-//To run the language level tests and benchmarks for Wren.
+//To run the language level tests and benchmarks for Liodas.
 //It is not a general purpose vm or REPL.
-//See wren-cli if you're looking for that.
+//See liodas-cli if you're looking for that.
 
-static WrenVM* initVM(bool isAPITest)
+static LiodasVM* initVM(bool isAPITest)
 {
-  WrenConfiguration config;
-  wrenInitConfiguration(&config);
+  LiodasConfiguration config;
+  liodasInitConfiguration(&config);
 
   config.resolveModuleFn = resolveModule;
   config.loadModuleFn = readModule;
@@ -28,7 +28,7 @@ static WrenVM* initVM(bool isAPITest)
 
   // Since we're running in a standalone process, be generous with memory.
   config.initialHeapSize = 1024 * 1024 * 100;
-  return wrenNewVM(&config);
+  return liodasNewVM(&config);
 }
 
 int main(int argc, const char* argv[]) {
@@ -41,16 +41,16 @@ int main(int argc, const char* argv[]) {
   bool isAPITest = isModuleAnAPITest(testName);
 
   vm = initVM(isAPITest);
-  WrenInterpretResult result = runFile(vm, testName);
+  LiodasInterpretResult result = runFile(vm, testName);
 
   if(isAPITest) {
     exitCode = APITest_Run(vm, testName);
   }
 
-  if (result == WREN_RESULT_COMPILE_ERROR) return WREN_EX_DATAERR;
-  if (result == WREN_RESULT_RUNTIME_ERROR) return WREN_EX_SOFTWARE;
+  if (result == LIODAS_RESULT_COMPILE_ERROR) return LIODAS_EX_DATAERR;
+  if (result == LIODAS_RESULT_RUNTIME_ERROR) return LIODAS_EX_SOFTWARE;
 
-  wrenFreeVM(vm);
+  liodasFreeVM(vm);
 
   return exitCode;
 

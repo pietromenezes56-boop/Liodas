@@ -10,9 +10,9 @@ Release/
 /.sass-cache
 *.pyc
 
-# I leave a temporary Wren script at the top
+# I leave a temporary Liodas script at the top
 # level so that I can quickly test stuff.
-/scratch.wren
+/scratch.liodas
 
 # The baseline file is machine-specific
 /test/benchmark/baseline.txt
@@ -45,11 +45,11 @@ ipch/
 /nul
 
 # Built native plugins
-/wren_modules/**/*.dll
-/wren_modules/**/*.so
-/wren_modules/**/*.dylib
-/wren_modules/**/*.lib
-/wren_modules/**/*.exp
+/liodas_modules/**/*.dll
+/liodas_modules/**/*.so
+/liodas_modules/**/*.dylib
+/liodas_modules/**/*.lib
+/liodas_modules/**/*.exp
 
 # WASM build artifacts
-/web/wren.wasm
+/web/liodas.wasm

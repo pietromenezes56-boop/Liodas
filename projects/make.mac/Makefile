@@ -9,67 +9,67 @@ ifndef verbose
 endif
 
 ifeq ($(config),release_64bit)
-  wren_config = release_64bit
-  wren_shared_config = release_64bit
-  wren_test_config = release_64bit
+  liodas_config = release_64bit
+  liodas_shared_config = release_64bit
+  liodas_test_config = release_64bit
 
 else ifeq ($(config),release_32bit)
-  wren_config = release_32bit
-  wren_shared_config = release_32bit
-  wren_test_config = release_32bit
+  liodas_config = release_32bit
+  liodas_shared_config = release_32bit
+  liodas_test_config = release_32bit
 
 else ifeq ($(config),release_64bit-no-nan-tagging)
-  wren_config = release_64bit-no-nan-tagging
-  wren_shared_config = release_64bit-no-nan-tagging
-  wren_test_config = release_64bit-no-nan-tagging
+  liodas_config = release_64bit-no-nan-tagging
+  liodas_shared_config = release_64bit-no-nan-tagging
+  liodas_test_config = release_64bit-no-nan-tagging
 
 else ifeq ($(config),debug_64bit)
-  wren_config = debug_64bit
-  wren_shared_config = debug_64bit
-  wren_test_config = debug_64bit
+  liodas_config = debug_64bit
+  liodas_shared_config = debug_64bit
+  liodas_test_config = debug_64bit
 
 else ifeq ($(config),debug_32bit)
-  wren_config = debug_32bit
-  wren_shared_config = debug_32bit
-  wren_test_config = debug_32bit
+  liodas_config = debug_32bit
+  liodas_shared_config = debug_32bit
+  liodas_test_config = debug_32bit
 
 else ifeq ($(config),debug_64bit-no-nan-tagging)
-  wren_config = debug_64bit-no-nan-tagging
-  wren_shared_config = debug_64bit-no-nan-tagging
-  wren_test_config = debug_64bit-no-nan-tagging
+  liodas_config = debug_64bit-no-nan-tagging
+  liodas_shared_config = debug_64bit-no-nan-tagging
+  liodas_test_config = debug_64bit-no-nan-tagging
 
 else
   $(error "invalid configuration $(config)")
 endif
 
-PROJECTS := wren wren_shared wren_test
+PROJECTS := liodas liodas_shared liodas_test
 
 .PHONY: all clean help $(PROJECTS) 
 
 all: $(PROJECTS)
 
-wren:
-ifneq (,$(wren_config))
-	@echo "==== Building wren ($(wren_config)) ===="
-	@${MAKE} --no-print-directory -C . -f wren.make config=$(wren_config)
+liodas:
+ifneq (,$(liodas_config))
+	@echo "==== Building liodas ($(liodas_config)) ===="
+	@${MAKE} --no-print-directory -C . -f liodas.make config=$(liodas_config)
 endif
 
-wren_shared:
-ifneq (,$(wren_shared_config))
-	@echo "==== Building wren_shared ($(wren_shared_config)) ===="
-	@${MAKE} --no-print-directory -C . -f wren_shared.make config=$(wren_shared_config)
+liodas_shared:
+ifneq (,$(liodas_shared_config))
+	@echo "==== Building liodas_shared ($(liodas_shared_config)) ===="
+	@${MAKE} --no-print-directory -C . -f liodas_shared.make config=$(liodas_shared_config)
 endif
 
-wren_test: wren
-ifneq (,$(wren_test_config))
-	@echo "==== Building wren_test ($(wren_test_config)) ===="
-	@${MAKE} --no-print-directory -C . -f wren_test.make config=$(wren_test_config)
+liodas_test: liodas
+ifneq (,$(liodas_test_config))
+	@echo "==== Building liodas_test ($(liodas_test_config)) ===="
+	@${MAKE} --no-print-directory -C . -f liodas_test.make config=$(liodas_test_config)
 endif
 
 clean:
-	@${MAKE} --no-print-directory -C . -f wren.make clean
-	@${MAKE} --no-print-directory -C . -f wren_shared.make clean
-	@${MAKE} --no-print-directory -C . -f wren_test.make clean
+	@${MAKE} --no-print-directory -C . -f liodas.make clean
+	@${MAKE} --no-print-directory -C . -f liodas_shared.make clean
+	@${MAKE} --no-print-directory -C . -f liodas_test.make clean
 
 help:
 	@echo "Usage: make [config=name] [target]"
@@ -85,8 +85,8 @@ help:
 	@echo "TARGETS:"
 	@echo "   all (default)"
 	@echo "   clean"
-	@echo "   wren"
-	@echo "   wren_shared"
-	@echo "   wren_test"
+	@echo "   liodas"
+	@echo "   liodas_shared"
+	@echo "   liodas_test"
 	@echo ""
 	@echo "For more information, see https://github.com/premake/premake-core/wiki"

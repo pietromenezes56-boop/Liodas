@@ -1,4 +1,4 @@
-#include "wren.h"
+#include "liodas.h"
 
-WrenForeignMethodFn callCallsForeignBindMethod(const char* signature);
-int callCallsForeignRunTests(WrenVM* vm);
+LiodasForeignMethodFn callCallsForeignBindMethod(const char* signature);
+int callCallsForeignRunTests(LiodasVM* vm);

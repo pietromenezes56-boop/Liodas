@@ -1,29 +1,29 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "wren.h"
+#include "liodas.h"
 
-int resetStackAfterCallAbortRunTests(WrenVM* vm)
+int resetStackAfterCallAbortRunTests(LiodasVM* vm)
 {
-  wrenEnsureSlots(vm, 1);
-  wrenGetVariable(vm, "./test/api/reset_stack_after_call_abort", "Test", 0);
-  WrenHandle* testClass = wrenGetSlotHandle(vm, 0);
+  liodasEnsureSlots(vm, 1);
+  liodasGetVariable(vm, "./test/api/reset_stack_after_call_abort", "Test", 0);
+  LiodasHandle* testClass = liodasGetSlotHandle(vm, 0);
 
-  WrenHandle* abortFiber = wrenMakeCallHandle(vm, "abortFiber()");
-  WrenHandle* afterAbort = wrenMakeCallHandle(vm, "afterAbort(_,_)");
+  LiodasHandle* abortFiber = liodasMakeCallHandle(vm, "abortFiber()");
+  LiodasHandle* afterAbort = liodasMakeCallHandle(vm, "afterAbort(_,_)");
 
-  wrenEnsureSlots(vm, 1);
-  wrenSetSlotHandle(vm, 0, testClass);
-  wrenCall(vm, abortFiber);
+  liodasEnsureSlots(vm, 1);
+  liodasSetSlotHandle(vm, 0, testClass);
+  liodasCall(vm, abortFiber);
 
-  wrenEnsureSlots(vm, 3);
-  wrenSetSlotHandle(vm, 0, testClass);
-  wrenSetSlotDouble(vm, 1, 1.0);
-  wrenSetSlotDouble(vm, 2, 2.0);
-  wrenCall(vm, afterAbort);
+  liodasEnsureSlots(vm, 3);
+  liodasSetSlotHandle(vm, 0, testClass);
+  liodasSetSlotDouble(vm, 1, 1.0);
+  liodasSetSlotDouble(vm, 2, 2.0);
+  liodasCall(vm, afterAbort);
 
-  wrenReleaseHandle(vm, testClass);
-  wrenReleaseHandle(vm, abortFiber);
-  wrenReleaseHandle(vm, afterAbort);
+  liodasReleaseHandle(vm, testClass);
+  liodasReleaseHandle(vm, abortFiber);
+  liodasReleaseHandle(vm, afterAbort);
   return 0;
 }

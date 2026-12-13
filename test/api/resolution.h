@@ -1,4 +1,4 @@
-#include "wren.h"
+#include "liodas.h"
 
-WrenForeignMethodFn resolutionBindMethod(const char* signature);
-void resolutionBindClass(const char* className, WrenForeignClassMethods* methods);
+LiodasForeignMethodFn resolutionBindMethod(const char* signature);
+void resolutionBindClass(const char* className, LiodasForeignClassMethods* methods);

@@ -1,3 +1,3 @@
-#include "wren.h"
+#include "liodas.h"
 
-int callRunTests(WrenVM* vm);
+int callRunTests(LiodasVM* vm);

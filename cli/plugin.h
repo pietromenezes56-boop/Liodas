@@ -1,7 +1,7 @@
-#ifndef WREN_CLI_PLUGIN_H
-#define WREN_CLI_PLUGIN_H
+#ifndef LIODAS_CLI_PLUGIN_H
+#define LIODAS_CLI_PLUGIN_H
 
-#include "wren.h"
+#include "liodas.h"
 
 // Attempts to bind a foreign method implemented by a plugin shared library.
 //
@@ -10,20 +10,20 @@
 // (or `.so`/`.dylib`) reachable through the normal library search path, then
 // resolves the export:
 //
-//     wrenf_<module>_<class>_<isStatic:i|s>_<sanitized signature>
+//     liodasf_<module>_<class>_<isStatic:i|s>_<sanitized signature>
 //
 // where the signature has every non-alphanumeric character replaced by '_'.
-// For example, `add(_,_ )` becomes `wrenf_engine_Vec3_i_add_____`.
+// For example, `add(_,_ )` becomes `liodasf_engine_Vec3_i_add_____`.
 //
-// The exported symbol must be a function with the WrenForeignMethodFn
-// signature. Foreign class allocators use `wrenfc_`/`wrenffd_` prefixes.
+// The exported symbol must be a function with the LiodasForeignMethodFn
+// signature. Foreign class allocators use `liodasfc_`/`liodasffd_` prefixes.
 //
 // Returns the bound method, or NULL if no plugin provides it.
-WrenForeignMethodFn bindPluginForeignMethod(WrenVM* vm, const char* module,
+LiodasForeignMethodFn bindPluginForeignMethod(LiodasVM* vm, const char* module,
     const char* className, bool isStatic, const char* signature);
 
 // Attempts to bind a foreign class's allocate/finalize pair from a plugin.
-WrenForeignClassMethods bindPluginForeignClass(WrenVM* vm, const char* module,
+LiodasForeignClassMethods bindPluginForeignClass(LiodasVM* vm, const char* module,
     const char* className);
 
 #endif

@@ -2,55 +2,55 @@
 
 #include "new_vm.h"
 
-static void nullConfig(WrenVM* vm)
+static void nullConfig(LiodasVM* vm)
 {
-  WrenVM* otherVM = wrenNewVM(NULL);
+  LiodasVM* otherVM = liodasNewVM(NULL);
 
   // We should be able to execute code.
-  WrenInterpretResult result = wrenInterpret(otherVM, "main", "1 + 2");
-  wrenSetSlotBool(vm, 0, result == WREN_RESULT_SUCCESS);
+  LiodasInterpretResult result = liodasInterpret(otherVM, "main", "1 + 2");
+  liodasSetSlotBool(vm, 0, result == LIODAS_RESULT_SUCCESS);
 
-  wrenFreeVM(otherVM);
+  liodasFreeVM(otherVM);
 }
 
-static void multipleInterpretCalls(WrenVM* vm)
+static void multipleInterpretCalls(LiodasVM* vm)
 {
-  WrenVM* otherVM = wrenNewVM(NULL);
-  WrenInterpretResult result;
+  LiodasVM* otherVM = liodasNewVM(NULL);
+  LiodasInterpretResult result;
 
   bool correct = true;
 
-  // Handles should be valid across calls into Wren code.
-  WrenHandle* absMethod = wrenMakeCallHandle(otherVM, "abs");
+  // Handles should be valid across calls into Liodas code.
+  LiodasHandle* absMethod = liodasMakeCallHandle(otherVM, "abs");
 
-  result = wrenInterpret(otherVM, "main", "import \"random\" for Random");
-  correct = correct && (result == WREN_RESULT_SUCCESS);
+  result = liodasInterpret(otherVM, "main", "import \"random\" for Random");
+  correct = correct && (result == LIODAS_RESULT_SUCCESS);
 
   for (int i = 0; i < 5; i++) {
-    // Calling `wrenEnsureSlots()` before `wrenInterpret()` should not introduce
+    // Calling `liodasEnsureSlots()` before `liodasInterpret()` should not introduce
     // problems later.
-    wrenEnsureSlots(otherVM, 2);
+    liodasEnsureSlots(otherVM, 2);
 
     // Calling a foreign function should succeed.
-    result = wrenInterpret(otherVM, "main", "Random.new(12345)");
-    correct = correct && (result == WREN_RESULT_SUCCESS);
+    result = liodasInterpret(otherVM, "main", "Random.new(12345)");
+    correct = correct && (result == LIODAS_RESULT_SUCCESS);
 
-    wrenEnsureSlots(otherVM, 2);
-    wrenSetSlotDouble(otherVM, 0, -i);
-    result = wrenCall(otherVM, absMethod);
-    correct = correct && (result == WREN_RESULT_SUCCESS);
+    liodasEnsureSlots(otherVM, 2);
+    liodasSetSlotDouble(otherVM, 0, -i);
+    result = liodasCall(otherVM, absMethod);
+    correct = correct && (result == LIODAS_RESULT_SUCCESS);
 
-    double absValue = wrenGetSlotDouble(otherVM, 0);
+    double absValue = liodasGetSlotDouble(otherVM, 0);
     correct = correct && (absValue == (double)i);
   }
 
-  wrenSetSlotBool(vm, 0, correct);
+  liodasSetSlotBool(vm, 0, correct);
 
-  wrenReleaseHandle(otherVM, absMethod);
-  wrenFreeVM(otherVM);
+  liodasReleaseHandle(otherVM, absMethod);
+  liodasFreeVM(otherVM);
 }
 
-WrenForeignMethodFn newVMBindMethod(const char* signature)
+LiodasForeignMethodFn newVMBindMethod(const char* signature)
 {
   if (strcmp(signature, "static VM.nullConfig()") == 0) return nullConfig;
   if (strcmp(signature, "static VM.multipleInterpretCalls()") == 0) return multipleInterpretCalls;

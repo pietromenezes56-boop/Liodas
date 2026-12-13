@@ -1,3 +1,3 @@
-#include "wren.h"
+#include "liodas.h"
 
-WrenForeignMethodFn getVariableBindMethod(const char* signature);
+LiodasForeignMethodFn getVariableBindMethod(const char* signature);

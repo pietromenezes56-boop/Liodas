@@ -3,13 +3,13 @@
 
 #include "os.h"
 #include "vm.h"
-#include "wren.h"
+#include "liodas.h"
 
 int main(int argc, const char* argv[])
 {
   if (argc == 2 && strcmp(argv[1], "--help") == 0)
   {
-    printf("Usage: wren [file] [arguments...]\n");
+    printf("Usage: liodas [file] [arguments...]\n");
     printf("\n");
     printf("Optional arguments:\n");
     printf("  --help     Show command line usage\n");
@@ -19,13 +19,13 @@ int main(int argc, const char* argv[])
 
   if (argc == 2 && strcmp(argv[1], "--version") == 0)
   {
-    printf("wren %s\n", WREN_VERSION_STRING);
+    printf("liodas %s\n", LIODAS_VERSION_STRING);
     return 0;
   }
 
   osSetArguments(argc, argv);
 
-  WrenInterpretResult result;
+  LiodasInterpretResult result;
   if (argc == 1)
   {
     result = runRepl();
@@ -36,8 +36,8 @@ int main(int argc, const char* argv[])
   }
 
   // Exit with an error code if the script failed.
-  if (result == WREN_RESULT_COMPILE_ERROR) return 65; // EX_DATAERR.
-  if (result == WREN_RESULT_RUNTIME_ERROR) return 70; // EX_SOFTWARE.
+  if (result == LIODAS_RESULT_COMPILE_ERROR) return 65; // EX_DATAERR.
+  if (result == LIODAS_RESULT_RUNTIME_ERROR) return 70; // EX_SOFTWARE.
 
   return getExitCode();
 }

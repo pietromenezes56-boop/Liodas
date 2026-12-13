@@ -1,45 +1,45 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "wren.h"
+#include "liodas.h"
 
-static void api(WrenVM *vm) {
+static void api(LiodasVM *vm) {
   // Grow the slot array. This should trigger the stack to be moved.
-  wrenEnsureSlots(vm, 10);
-  wrenSetSlotNewList(vm, 0);
+  liodasEnsureSlots(vm, 10);
+  liodasSetSlotNewList(vm, 0);
 
   for (int i = 1; i < 10; i++)
   {
-    wrenSetSlotDouble(vm, i, i);
-    wrenInsertInList(vm, 0, -1, i);
+    liodasSetSlotDouble(vm, i, i);
+    liodasInsertInList(vm, 0, -1, i);
   }
 }
 
-WrenForeignMethodFn callCallsForeignBindMethod(const char* signature)
+LiodasForeignMethodFn callCallsForeignBindMethod(const char* signature)
 {
   if (strcmp(signature, "static CallCallsForeign.api()") == 0) return api;
 
   return NULL;
 }
 
-int callCallsForeignRunTests(WrenVM* vm)
+int callCallsForeignRunTests(LiodasVM* vm)
 {
-  wrenEnsureSlots(vm, 1);
-  wrenGetVariable(vm, "./test/api/call_calls_foreign", "CallCallsForeign", 0);
-  WrenHandle* apiClass = wrenGetSlotHandle(vm, 0);
-  WrenHandle *call = wrenMakeCallHandle(vm, "call(_)");
+  liodasEnsureSlots(vm, 1);
+  liodasGetVariable(vm, "./test/api/call_calls_foreign", "CallCallsForeign", 0);
+  LiodasHandle* apiClass = liodasGetSlotHandle(vm, 0);
+  LiodasHandle *call = liodasMakeCallHandle(vm, "call(_)");
 
-  wrenEnsureSlots(vm, 2);
-  wrenSetSlotHandle(vm, 0, apiClass);
-  wrenSetSlotString(vm, 1, "parameter");
+  liodasEnsureSlots(vm, 2);
+  liodasSetSlotHandle(vm, 0, apiClass);
+  liodasSetSlotString(vm, 1, "parameter");
 
-  printf("slots before %d\n", wrenGetSlotCount(vm));
-  wrenCall(vm, call);
+  printf("slots before %d\n", liodasGetSlotCount(vm));
+  liodasCall(vm, call);
 
   // We should have a single slot count for the return.
-  printf("slots after %d\n", wrenGetSlotCount(vm));
+  printf("slots after %d\n", liodasGetSlotCount(vm));
 
-  wrenReleaseHandle(vm, call);
-  wrenReleaseHandle(vm, apiClass);
+  liodasReleaseHandle(vm, call);
+  liodasReleaseHandle(vm, apiClass);
   return 0;
 }

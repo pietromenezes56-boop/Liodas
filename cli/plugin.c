@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Provided by vm.c: the directory containing wren_modules/.
+// Provided by vm.c: the directory containing liodas_modules/.
 extern const char* getModulesDirectory(void);
 
 #ifdef _WIN32
@@ -53,8 +53,8 @@ static PluginHandle loadPlugin(const char* module)
   if (numPlugins >= MAX_PLUGINS) return NULL;
 
   // Try a few candidate names/paths: bare library name (found via the normal
-  // search path), then inside the wren_modules directory next to the module's
-  // .wren source.
+  // search path), then inside the liodas_modules directory next to the module's
+  // .liodas source.
   char paths[8][512];
   int numPaths = 0;
 
@@ -65,7 +65,7 @@ static PluginHandle loadPlugin(const char* module)
   snprintf(fileName, sizeof(fileName), "%s.so", module);
 #endif
   snprintf(paths[numPaths++], 512, "%s", fileName);
-  snprintf(paths[numPaths++], 512, "%s.wren.%s", module,
+  snprintf(paths[numPaths++], 512, "%s.liodas.%s", module,
 #ifdef _WIN32
            "dll"
 #else
@@ -111,33 +111,33 @@ static int sanitizeSignature(char* out, const char* signature, int maxLen)
   return n;
 }
 
-WrenForeignMethodFn bindPluginForeignMethod(WrenVM* vm, const char* module,
+LiodasForeignMethodFn bindPluginForeignMethod(LiodasVM* vm, const char* module,
     const char* className, bool isStatic, const char* signature)
 {
   PluginHandle handle = loadPlugin(module);
   if (handle == NULL) return NULL;
 
-  // Export name: wrenf_<module>_<class>_<i|s>_<sanitized signature>
+  // Export name: liodasf_<module>_<class>_<i|s>_<sanitized signature>
   char exportName[512];
   char cleanSig[256];
   sanitizeSignature(cleanSig, signature, sizeof(cleanSig));
-  snprintf(exportName, sizeof(exportName), "wrenf_%s_%s_%c_%s",
+  snprintf(exportName, sizeof(exportName), "liodasf_%s_%s_%c_%s",
            module, className, isStatic ? 's' : 'i', cleanSig);
 
-  if (getenv("WREN_PLUGIN_DEBUG") != NULL)
+  if (getenv("LIODAS_PLUGIN_DEBUG") != NULL)
   {
     fprintf(stderr, "[plugin] bind %s -> %s\n", signature, exportName);
   }
 
-  WrenForeignMethodFn method =
-      (WrenForeignMethodFn)pluginSym(handle, exportName);
+  LiodasForeignMethodFn method =
+      (LiodasForeignMethodFn)pluginSym(handle, exportName);
   return method;
 }
 
-WrenForeignClassMethods bindPluginForeignClass(WrenVM* vm, const char* module,
+LiodasForeignClassMethods bindPluginForeignClass(LiodasVM* vm, const char* module,
     const char* className)
 {
-  WrenForeignClassMethods methods;
+  LiodasForeignClassMethods methods;
   methods.allocate = NULL;
   methods.finalize = NULL;
 
@@ -146,11 +146,11 @@ WrenForeignClassMethods bindPluginForeignClass(WrenVM* vm, const char* module,
 
   char exportName[512];
 
-  snprintf(exportName, sizeof(exportName), "wrenfc_%s_%s", module, className);
-  methods.allocate = (WrenForeignMethodFn)pluginSym(handle, exportName);
+  snprintf(exportName, sizeof(exportName), "liodasfc_%s_%s", module, className);
+  methods.allocate = (LiodasForeignMethodFn)pluginSym(handle, exportName);
 
-  snprintf(exportName, sizeof(exportName), "wrenffd_%s_%s", module, className);
-  methods.finalize = (WrenFinalizerFn)pluginSym(handle, exportName);
+  snprintf(exportName, sizeof(exportName), "liodasffd_%s_%s", module, className);
+  methods.finalize = (LiodasFinalizerFn)pluginSym(handle, exportName);
 
   return methods;
 }

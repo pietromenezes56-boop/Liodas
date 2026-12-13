@@ -3,176 +3,176 @@
 
 #include "slots.h"
 
-static void noSet(WrenVM* vm)
+static void noSet(LiodasVM* vm)
 {
   // Do nothing.
 }
 
-static void getSlots(WrenVM* vm)
+static void getSlots(LiodasVM* vm)
 {
   bool result = true;
-  if (wrenGetSlotBool(vm, 1) != true) result = false;
+  if (liodasGetSlotBool(vm, 1) != true) result = false;
 
   int length;
-  const char* bytes = wrenGetSlotBytes(vm, 2, &length);
+  const char* bytes = liodasGetSlotBytes(vm, 2, &length);
   if (length != 5) result = false;
   if (memcmp(bytes, "by\0te", length) != 0) result = false;
 
-  if (wrenGetSlotDouble(vm, 3) != 1.5) result = false;
-  if (strcmp(wrenGetSlotString(vm, 4), "str") != 0) result = false;
+  if (liodasGetSlotDouble(vm, 3) != 1.5) result = false;
+  if (strcmp(liodasGetSlotString(vm, 4), "str") != 0) result = false;
 
-  WrenHandle* handle = wrenGetSlotHandle(vm, 5);
+  LiodasHandle* handle = liodasGetSlotHandle(vm, 5);
 
   if (result)
   {
     // Otherwise, return the value so we can tell if we captured it correctly.
-    wrenSetSlotHandle(vm, 0, handle);
+    liodasSetSlotHandle(vm, 0, handle);
   }
   else
   {
     // If anything failed, return false.
-    wrenSetSlotBool(vm, 0, false);
+    liodasSetSlotBool(vm, 0, false);
   }
 
-  wrenReleaseHandle(vm, handle);
+  liodasReleaseHandle(vm, handle);
 }
 
-static void setSlots(WrenVM* vm)
+static void setSlots(LiodasVM* vm)
 {
-  WrenHandle* handle = wrenGetSlotHandle(vm, 1);
+  LiodasHandle* handle = liodasGetSlotHandle(vm, 1);
 
-  wrenSetSlotBool(vm, 1, true);
-  wrenSetSlotBytes(vm, 2, "by\0te", 5);
-  wrenSetSlotDouble(vm, 3, 1.5);
-  wrenSetSlotString(vm, 4, "str");
-  wrenSetSlotNull(vm, 5);
+  liodasSetSlotBool(vm, 1, true);
+  liodasSetSlotBytes(vm, 2, "by\0te", 5);
+  liodasSetSlotDouble(vm, 3, 1.5);
+  liodasSetSlotString(vm, 4, "str");
+  liodasSetSlotNull(vm, 5);
 
   // Read the slots back to make sure they were set correctly.
 
   bool result = true;
-  if (wrenGetSlotBool(vm, 1) != true) result = false;
+  if (liodasGetSlotBool(vm, 1) != true) result = false;
 
   int length;
-  const char* bytes = wrenGetSlotBytes(vm, 2, &length);
+  const char* bytes = liodasGetSlotBytes(vm, 2, &length);
   if (length != 5) result = false;
   if (memcmp(bytes, "by\0te", length) != 0) result = false;
 
-  if (wrenGetSlotDouble(vm, 3) != 1.5) result = false;
-  if (strcmp(wrenGetSlotString(vm, 4), "str") != 0) result = false;
+  if (liodasGetSlotDouble(vm, 3) != 1.5) result = false;
+  if (strcmp(liodasGetSlotString(vm, 4), "str") != 0) result = false;
 
-  if (wrenGetSlotType(vm, 5) != WREN_TYPE_NULL) result = false;
+  if (liodasGetSlotType(vm, 5) != LIODAS_TYPE_NULL) result = false;
 
   if (result)
   {
     // Move the value into the return position.
-    wrenSetSlotHandle(vm, 0, handle);
+    liodasSetSlotHandle(vm, 0, handle);
   }
   else
   {
     // If anything failed, return false.
-    wrenSetSlotBool(vm, 0, false);
+    liodasSetSlotBool(vm, 0, false);
   }
 
-  wrenReleaseHandle(vm, handle);
+  liodasReleaseHandle(vm, handle);
 }
 
-static void slotTypes(WrenVM* vm)
+static void slotTypes(LiodasVM* vm)
 {
   bool result =
-      wrenGetSlotType(vm, 1) == WREN_TYPE_BOOL &&
-      wrenGetSlotType(vm, 2) == WREN_TYPE_FOREIGN &&
-      wrenGetSlotType(vm, 3) == WREN_TYPE_LIST &&
-      wrenGetSlotType(vm, 4) == WREN_TYPE_MAP &&
-      wrenGetSlotType(vm, 5) == WREN_TYPE_NULL &&
-      wrenGetSlotType(vm, 6) == WREN_TYPE_NUM &&
-      wrenGetSlotType(vm, 7) == WREN_TYPE_STRING &&
-      wrenGetSlotType(vm, 8) == WREN_TYPE_UNKNOWN;
+      liodasGetSlotType(vm, 1) == LIODAS_TYPE_BOOL &&
+      liodasGetSlotType(vm, 2) == LIODAS_TYPE_FOREIGN &&
+      liodasGetSlotType(vm, 3) == LIODAS_TYPE_LIST &&
+      liodasGetSlotType(vm, 4) == LIODAS_TYPE_MAP &&
+      liodasGetSlotType(vm, 5) == LIODAS_TYPE_NULL &&
+      liodasGetSlotType(vm, 6) == LIODAS_TYPE_NUM &&
+      liodasGetSlotType(vm, 7) == LIODAS_TYPE_STRING &&
+      liodasGetSlotType(vm, 8) == LIODAS_TYPE_UNKNOWN;
 
-  wrenSetSlotBool(vm, 0, result);
+  liodasSetSlotBool(vm, 0, result);
 }
 
-static void ensure(WrenVM* vm)
+static void ensure(LiodasVM* vm)
 {
-  int before = wrenGetSlotCount(vm);
+  int before = liodasGetSlotCount(vm);
 
-  wrenEnsureSlots(vm, 20);
+  liodasEnsureSlots(vm, 20);
 
-  int after = wrenGetSlotCount(vm);
+  int after = liodasGetSlotCount(vm);
 
   // Use the slots to make sure they're available.
   for (int i = 0; i < 20; i++)
   {
-    wrenSetSlotDouble(vm, i, i);
+    liodasSetSlotDouble(vm, i, i);
   }
 
   int sum = 0;
 
   for (int i = 0; i < 20; i++)
   {
-    sum += (int)wrenGetSlotDouble(vm, i);
+    sum += (int)liodasGetSlotDouble(vm, i);
   }
 
   char result[100];
   sprintf(result, "%d -> %d (%d)", before, after, sum);
-  wrenSetSlotString(vm, 0, result);
+  liodasSetSlotString(vm, 0, result);
 }
 
-static void ensureOutsideForeign(WrenVM* vm)
+static void ensureOutsideForeign(LiodasVM* vm)
 {
   // To test the behavior outside of a foreign method (which we're currently
   // in), create a new separate VM.
-  WrenConfiguration config;
-  wrenInitConfiguration(&config);
-  WrenVM* otherVM = wrenNewVM(&config);
+  LiodasConfiguration config;
+  liodasInitConfiguration(&config);
+  LiodasVM* otherVM = liodasNewVM(&config);
 
-  int before = wrenGetSlotCount(otherVM);
+  int before = liodasGetSlotCount(otherVM);
 
-  wrenEnsureSlots(otherVM, 20);
+  liodasEnsureSlots(otherVM, 20);
 
-  int after = wrenGetSlotCount(otherVM);
+  int after = liodasGetSlotCount(otherVM);
 
   // Use the slots to make sure they're available.
   for (int i = 0; i < 20; i++)
   {
-    wrenSetSlotDouble(otherVM, i, i);
+    liodasSetSlotDouble(otherVM, i, i);
   }
 
   int sum = 0;
 
   for (int i = 0; i < 20; i++)
   {
-    sum += (int)wrenGetSlotDouble(otherVM, i);
+    sum += (int)liodasGetSlotDouble(otherVM, i);
   }
 
-  wrenFreeVM(otherVM);
+  liodasFreeVM(otherVM);
 
   char result[100];
   sprintf(result, "%d -> %d (%d)", before, after, sum);
-  wrenSetSlotString(vm, 0, result);
+  liodasSetSlotString(vm, 0, result);
 }
 
-static void foreignClassAllocate(WrenVM* vm)
+static void foreignClassAllocate(LiodasVM* vm)
 {
-  wrenSetSlotNewForeign(vm, 0, 0, 4);
+  liodasSetSlotNewForeign(vm, 0, 0, 4);
 }
 
-static void getListCount(WrenVM* vm)
+static void getListCount(LiodasVM* vm)
 {
-  wrenSetSlotDouble(vm, 0, wrenGetListCount(vm, 1));
+  liodasSetSlotDouble(vm, 0, liodasGetListCount(vm, 1));
 }
 
-static void getListElement(WrenVM* vm)
+static void getListElement(LiodasVM* vm)
 {
-  int index = (int)wrenGetSlotDouble(vm, 2);
-  wrenGetListElement(vm, 1, index, 0);
+  int index = (int)liodasGetSlotDouble(vm, 2);
+  liodasGetListElement(vm, 1, index, 0);
 }
 
-static void getMapValue(WrenVM* vm)
+static void getMapValue(LiodasVM* vm)
 {
-  wrenGetMapValue(vm, 1, 2, 0);
+  liodasGetMapValue(vm, 1, 2, 0);
 }
 
-WrenForeignMethodFn slotsBindMethod(const char* signature)
+LiodasForeignMethodFn slotsBindMethod(const char* signature)
 {
   if (strcmp(signature, "static Slots.noSet") == 0) return noSet;
   if (strcmp(signature, "static Slots.getSlots(_,_,_,_,_)") == 0) return getSlots;
@@ -187,7 +187,7 @@ WrenForeignMethodFn slotsBindMethod(const char* signature)
   return NULL;
 }
 
-void slotsBindClass(const char* className, WrenForeignClassMethods* methods)
+void slotsBindClass(const char* className, LiodasForeignClassMethods* methods)
 {
   methods->allocate = foreignClassAllocate;
 }

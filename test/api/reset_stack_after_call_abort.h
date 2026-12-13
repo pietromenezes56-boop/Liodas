@@ -1,3 +1,3 @@
-#include "wren.h"
+#include "liodas.h"
 
-int resetStackAfterCallAbortRunTests(WrenVM* vm);
+int resetStackAfterCallAbortRunTests(LiodasVM* vm);

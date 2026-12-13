@@ -2,20 +2,20 @@
 
 #include "handle.h"
 
-static WrenHandle* handle;
+static LiodasHandle* handle;
 
-static void setValue(WrenVM* vm)
+static void setValue(LiodasVM* vm)
 {
-  handle = wrenGetSlotHandle(vm, 1);
+  handle = liodasGetSlotHandle(vm, 1);
 }
 
-static void getValue(WrenVM* vm)
+static void getValue(LiodasVM* vm)
 {
-  wrenSetSlotHandle(vm, 0, handle);
-  wrenReleaseHandle(vm, handle);
+  liodasSetSlotHandle(vm, 0, handle);
+  liodasReleaseHandle(vm, handle);
 }
 
-WrenForeignMethodFn handleBindMethod(const char* signature)
+LiodasForeignMethodFn handleBindMethod(const char* signature)
 {
   if (strcmp(signature, "static Handle.value=(_)") == 0) return setValue;
   if (strcmp(signature, "static Handle.value") == 0) return getValue;

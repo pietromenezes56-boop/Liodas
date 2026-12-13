@@ -4,22 +4,22 @@
 somewhat from this original proposal.**
 
 Here's a proposal for improving how imported modules are identified and found
-to hopefully help us start growing an ecosystem of reusable Wren code. Please
+to hopefully help us start growing an ecosystem of reusable Liodas code. Please
 do [let me know][list] what you think!
 
-[list]: https://groups.google.com/forum/#!forum/wren-lang
+[list]: https://groups.google.com/forum/#!forum/liodas-lang
 
 ## Motivation
 
-As [others][210] [have][325] [noted][346], the way imports work in Wren,
+As [others][210] [have][325] [noted][346], the way imports work in Liodas,
 particularly how the CLI resolves them, makes it much too hard to reuse code.
 This proposal aims to improve that. It doesn't intend to fix *everything* about
 imports and the module system, but should leave the door open for later
 improvements.
 
-[210]: https://github.com/wren-lang/wren/issues/210
-[325]: https://github.com/wren-lang/wren/issues/325
-[346]: https://github.com/wren-lang/wren/issues/346
+[210]: https://github.com/liodas-lang/liodas/issues/210
+[325]: https://github.com/liodas-lang/liodas/issues/325
+[346]: https://github.com/liodas-lang/liodas/issues/346
 
 ### Relative imports
 
@@ -27,33 +27,33 @@ Today, it's hard to reuse your own code unless you literally dump everything in
 a single directory. Say you have:
 
 ```text
-script_a.wren
+script_a.liodas
 useful_stuff/
-  script_b.wren
-  thing_1.wren
-  thing_2.wren
+  script_b.liodas
+  thing_1.liodas
+  thing_2.liodas
 ```
 
-`script_a.wren` and `script_b.wren` are both scripts you can run directly from
-the CLI. They would both like to use `thing_1.wren`, which in turn imports
-`thing_2.wren`. What does `thing_1.wren` look like? If you do:
+`script_a.liodas` and `script_b.liodas` are both scripts you can run directly from
+the CLI. They would both like to use `thing_1.liodas`, which in turn imports
+`thing_2.liodas`. What does `thing_1.liodas` look like? If you do:
 
 ```scala
-// thing_1.wren
+// thing_1.liodas
 import "thing_2"
 ```
 
-Then it works fine if you run `script_b.wren` from the `useful_stuff/`
-directory. But if you try to run `script_a.wren` from the top level directory,
-then it looks for `thing_2.wren` *there* and fails to find it. If you change the
+Then it works fine if you run `script_b.liodas` from the `useful_stuff/`
+directory. But if you try to run `script_a.liodas` from the top level directory,
+then it looks for `thing_2.liodas` *there* and fails to find it. If you change the
 import to:
 
 ```scala
-// thing_1.wren
+// thing_1.liodas
 import "useful_stuff/thing_2"
 ```
 
-Then `script_a.wren` works, but now `script_b.wren` is broken. The problem is
+Then `script_a.liodas` works, but now `script_b.liodas` is broken. The problem is
 that all imports are treated as relative to the directory containing the
 *initial script* you run. That means you can't reuse modules from scripts that
 live in different directories.
@@ -113,11 +113,11 @@ import "a/b"
 
 And the semantics would be:
 
-1.  Look for a module "a/b.wren" relative to the file containing the import. If
+1.  Look for a module "a/b.liodas" relative to the file containing the import. If
     found, use it.
 
 2.  Otherwise, look inside some "package" directory for a package named "a" and
-    a module named "b.wren" inside it. If found use that.
+    a module named "b.liodas" inside it. If found use that.
 
 3.  Otherwise, look for a built in module named "a".
 
@@ -150,7 +150,7 @@ Relative imports use the existing syntax:
 import "ast/expr"
 ```
 
-This looks for the file `ast/expr.wren` relative to the directory containing the
+This looks for the file `ast/expr.liodas` relative to the directory containing the
 module that has this import statement in it.
 
 You can also walk out of directories if you need to import a module in a parent
@@ -169,7 +169,7 @@ If you want to import a module from some named logical entity, you use an
 import random
 ```
 
-Being unquoted means the names must be valid Wren identifiers and can't be
+Being unquoted means the names must be valid Liodas identifiers and can't be
 reserved words. I think that's OK. It would confuse the hell out of people if
 you had a library named "if". I think the above *looks* nice, and the fact that
 it's not quoted sends a signal (to me at least) that the name is a "what" more
@@ -179,15 +179,15 @@ If you want to import a specific module within a logical entity, you can have a
 series of slash-separate identifiers after the name:
 
 ```scala
-import wrenalyzer/ast/expr
+import liodasalyzer/ast/expr
 ```
 
-This imports module "ast/expr" from "wrenalyzer".
+This imports module "ast/expr" from "liodasalyzer".
 
 ## Implementation
 
 That's the proposed syntax and basic semantics. The way we actually implement it
-is tricky because Wren is both a standalone interpreter you can run on the
+is tricky because Liodas is both a standalone interpreter you can run on the
 command line and an embedded scripting language. We have to figure out what goes
 into the VM and what lives in the CLI, and the interface between the two.
 
@@ -200,7 +200,7 @@ know how to actually load modules. When it executes an import statement, it
 calls:
 
 ```c
-char* loadModuleFn(WrenVM* vm, const char* name);
+char* loadModuleFn(LiodasVM* vm, const char* name);
 ```
 
 The VM tells the host app the import string and the host app returns the code.
@@ -209,7 +209,7 @@ name and path, we need to pass in an extra to bit to tell the host whether there
 were quotes or not.
 
 The more challenging change (and the reason I didn't support them when I first
-added imports to Wren) is relative imports. There are two tricky parts:
+added imports to Liodas) is relative imports. There are two tricky parts:
 
 First, the host app doesn't have enough context to resolve a relative import.
 Right now, the VM only passes in the import string. It doesn't tell which module
@@ -231,27 +231,27 @@ string, they are the same module.
 With relative imports, that is no longer valid. Consider:
 
 ```text
-script_a.wren
+script_a.liodas
 useful_stuff/
-  thing_1.wren
-  thing_2.wren
+  thing_1.liodas
+  thing_2.liodas
 ```
 
 Now imagine those files contain:
 
 ```scala
-// script_a.wren
+// script_a.liodas
 import "useful_stuff/thing_1"
 import "useful_stuff/thing_2"
 
-// useful_stuff/thing_1.wren
+// useful_stuff/thing_1.liodas
 import "thing_2"
 
-// useful_stuff/thing_2.wren
+// useful_stuff/thing_2.liodas
 // Stuff...
 ```
 
-Both `script_a.wren` and `thing_1` import `thing_2`, but the import *strings*
+Both `script_a.liodas` and `thing_1` import `thing_2`, but the import *strings*
 are different. The VM needs to be able to figure out that those two imports
 refer to the same module. I don't want path manipulation logic in the VM, so it
 will delegate to the host app for that as well.
@@ -278,7 +278,7 @@ This means importing becomes a three stage process:
 So we add a new callback to the embedding API. Something like:
 
 ```c
-char* resolveModuleFn(WrenVM* vm,
+char* resolveModuleFn(LiodasVM* vm,
     // Canonical name of the module containing the import.
     const char* importer,
 
@@ -301,8 +301,8 @@ this:
 
 *   Imports are slash-separated paths. Resolving a relative path is normal path
     joining relative to the directory containing the import. So if you're
-    importing "a/b" from "c/d" (which is a file named "d.wren" in a directory
-    "c"), then the canonical name is "c/a/b" and the file is "c/a/b.wren".
+    importing "a/b" from "c/d" (which is a file named "d.liodas" in a directory
+    "c"), then the canonical name is "c/a/b" and the file is "c/a/b.liodas".
 
     ".." and "." are allowed and are normalized. So these imports all resolve
     to the same module:
@@ -316,7 +316,7 @@ this:
 *   If an import is quoted, the path is considered relative to the importing
     module's path, and is in the same package as the importing module.
 
-    So, if the current file is "a/b/c.wren" in package "foo" then these are
+    So, if the current file is "a/b/c.liodas" in package "foo" then these are
     equivalent:
 
     ```scala
@@ -327,14 +327,14 @@ this:
 *   If an import is unquoted, the first identifier is the logical "package"
     containing the module, and the remaining components are the path within that
     package. The canonicalized string is the logical name, a colon, then the
-    resolved full path to the import (without the ".wren" file extension).
+    resolved full path to the import (without the ".liodas" file extension).
     So if you import:
 
     ```scala
-    import wrenalyzer/ast/expr
+    import liodasalyzer/ast/expr
     ```
 
-    The canonical name is "wrenalyzer:ast/expr".
+    The canonical name is "liodasalyzer:ast/expr".
 
 *   If an import is a single unquoted name, the CLI implicitly uses the name as
     the module to look for within that package. These are equivalent:
@@ -347,7 +347,7 @@ this:
     We could use some default name like "module" instead of the package name,
     similar to Python, but I think this is actually a little more usable in
     practice. If you're hacking on a bunch of packages at the same time, it's
-    annoying if every tab in your text editor just says "module.wren".
+    annoying if every tab in your text editor just says "module.liodas".
 
 *   The canonicalized string for the main script or a module imported using a
     relative path from the main script is just the normalized file path,
@@ -376,22 +376,22 @@ pretty simple.
 
 To find a logical import, the CLI starts in the directory that contains the main
 script (not the directory containing the module doing the import), and looks for
-a directory named "wren_modules". If not found there, it starts walking up
+a directory named "liodas_modules". If not found there, it starts walking up
 parent directories until it finds one. If it does, it looks for the logical
 import inside there. So, if you import "foo", it will try to find
-"wren_modules/foo/foo.wren".
+"liodas_modules/foo/foo.liodas".
 
-Once it finds a "wren_modules" directory, it uses that one directory for all
-logical imports. You can't scatter stuff across multiple "wren_modules" folders
-at different levels of the hierarchy. If it can't find a "wren_modules"
+Once it finds a "liodas_modules" directory, it uses that one directory for all
+logical imports. You can't scatter stuff across multiple "liodas_modules" folders
+at different levels of the hierarchy. If it can't find a "liodas_modules"
 directory, or it can't find the requested module inside the directory, the
 import fails.
 
-This means that to reuse someone else's Wren "package" (or your own for that
-matter), you can just stick a "wren_modules" directory next to the main script
-for your app or in some parent directory. Inside that "wren_modules" directory,
+This means that to reuse someone else's Liodas "package" (or your own for that
+matter), you can just stick a "liodas_modules" directory next to the main script
+for your app or in some parent directory. Inside that "liodas_modules" directory,
 copy in the package you want to reuse. If that package in turn uses other
-packages, copy those into the *same* "wren_modules" directory. In other words,
+packages, copy those into the *same* "liodas_modules" directory. In other words,
 the transitive dependencies get flattened. This is important to handle shared
 dependencies between packages without duplication.
 
@@ -407,16 +407,16 @@ probably take less time than I spent writing this up.
 
 The tricky part is that this is a breaking change. All of your existing quoted
 import strings will mean something different. We definitely *can* and will make
-breaking changes in Wren, so that's OK, but I'd like to minimize the pain. Right
-now, Wren is currently at version 0.1.0. I'll probably consider the commit right
+breaking changes in Liodas, so that's OK, but I'd like to minimize the pain. Right
+now, Liodas is currently at version 0.1.0. I'll probably consider the commit right
 before I start landing this to be the "official" 0.1.0 release and then the
 import changes will land in "0.2.0". I'll work in a branch off main until
 everything looks solid and then merge it in.
 
-If you have existing Wren code that you run on the CLI and that contains
+If you have existing Liodas code that you run on the CLI and that contains
 imports, you'll probably need to tweak them.
 
-If you are hosting Wren in your own app, the imports are fine since your app
+If you are hosting Liodas in your own app, the imports are fine since your app
 has control over how they resolve. But you will have to fix your app a little
 since the import embedding API is going to change to deal with canonicalization.
 I think I can make it so that if you don't provide a canonicalization callback,
@@ -437,7 +437,7 @@ most of you don't dig the main proposal:
 ### Node-style
 
 In Node, [all imports are quoted][node]. To distinguish between relative and
-logical imports, relative imports always start with "./". In Wren, it would be:
+logical imports, relative imports always start with "./". In Liodas, it would be:
 
 [node]: https://nodejs.org/api/modules.html
 
@@ -458,7 +458,7 @@ The other idea I had was to allow both an unquoted identifier and a quoted
 path, like:
 
 ```scala
-import wrenalyzer "ast/expr"
+import liodasalyzer "ast/expr"
 ```
 
 The unquoted name is the logical part — the package name. The quoted part is

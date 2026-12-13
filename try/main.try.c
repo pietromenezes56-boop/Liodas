@@ -3,15 +3,15 @@
 #include <stdio.h>
 #include <string.h>
 
-static WrenVM* vm = NULL;
+static LiodasVM* vm = NULL;
 
-//This is a simple program that exposes wren to the browser
-//for https://wren.io/try and runs scripts.
+//This is a simple program that exposes liodas to the browser
+//for https://liodas.io/try and runs scripts.
 
-static WrenVM* initVM()
+static LiodasVM* initVM()
 {
-  WrenConfiguration config;
-  wrenInitConfiguration(&config);
+  LiodasConfiguration config;
+  liodasInitConfiguration(&config);
 
   config.resolveModuleFn = resolveModule;
   config.loadModuleFn = readModule;
@@ -21,18 +21,18 @@ static WrenVM* initVM()
   // Might be a more reasonable value, 
   // but since this is simple, keep it simple.
   config.initialHeapSize = 1024 * 1024 * 100;
-  return wrenNewVM(&config);
+  return liodasNewVM(&config);
 }
 
 //The endpoint we call from the browser
-int wren_compile(const char* input) {
-  WrenVM* vm = initVM();
-  WrenInterpretResult result = wrenInterpret(vm, "compile", input);
-  wrenFreeVM(vm);
+int liodas_compile(const char* input) {
+  LiodasVM* vm = initVM();
+  LiodasInterpretResult result = liodasInterpret(vm, "compile", input);
+  liodasFreeVM(vm);
   return (int)result;
 }
 
-//Main not used, but required. We call wren_compile directly.
+//Main not used, but required. We call liodas_compile directly.
 int main(int argc, const char* argv[]) {
   return 0;
 }

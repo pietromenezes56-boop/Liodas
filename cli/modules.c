@@ -3,65 +3,65 @@
 
 #include "modules.h"
 
-#include "io.wren.inc"
-#include "os.wren.inc"
-#include "repl.wren.inc"
-#include "scheduler.wren.inc"
-#include "timer.wren.inc"
-#include "worker.wren.inc"
+#include "io.liodas.inc"
+#include "os.liodas.inc"
+#include "repl.liodas.inc"
+#include "scheduler.liodas.inc"
+#include "timer.liodas.inc"
+#include "worker.liodas.inc"
 
-extern void directoryList(WrenVM* vm);
-extern void directoryCreate(WrenVM* vm);
-extern void directoryDelete(WrenVM* vm);
-extern void fileAllocate(WrenVM* vm);
+extern void directoryList(LiodasVM* vm);
+extern void directoryCreate(LiodasVM* vm);
+extern void directoryDelete(LiodasVM* vm);
+extern void fileAllocate(LiodasVM* vm);
 extern void fileFinalize(void* data);
-extern void fileDelete(WrenVM* vm);
-extern void fileOpen(WrenVM* vm);
-extern void fileSizePath(WrenVM* vm);
-extern void fileClose(WrenVM* vm);
-extern void fileDescriptor(WrenVM* vm);
-extern void fileReadBytes(WrenVM* vm);
-extern void fileRealPath(WrenVM* vm);
-extern void fileSize(WrenVM* vm);
-extern void fileStat(WrenVM* vm);
-extern void fileWriteBytes(WrenVM* vm);
-extern void platformHomePath(WrenVM* vm);
-extern void platformIsPosix(WrenVM* vm);
-extern void platformName(WrenVM* vm);
-extern void processAllArguments(WrenVM* vm);
-extern void processCwd(WrenVM* vm);
-extern void processPid(WrenVM* vm);
-extern void processPpid(WrenVM* vm);
-extern void processVersion(WrenVM* vm);
-extern void statPath(WrenVM* vm);
-extern void statBlockCount(WrenVM* vm);
-extern void statBlockSize(WrenVM* vm);
-extern void statDevice(WrenVM* vm);
-extern void statGroup(WrenVM* vm);
-extern void statInode(WrenVM* vm);
-extern void statLinkCount(WrenVM* vm);
-extern void statMode(WrenVM* vm);
-extern void statSize(WrenVM* vm);
-extern void statSpecialDevice(WrenVM* vm);
-extern void statUser(WrenVM* vm);
-extern void statIsDirectory(WrenVM* vm);
-extern void statIsFile(WrenVM* vm);
-extern void stdinIsRaw(WrenVM* vm);
-extern void stdinIsRawSet(WrenVM* vm);
-extern void stdinIsTerminal(WrenVM* vm);
-extern void stdinReadStart(WrenVM* vm);
-extern void stdinReadStop(WrenVM* vm);
-extern void stdoutFlush(WrenVM* vm);
-extern void schedulerCaptureMethods(WrenVM* vm);
-extern void timerStartTimer(WrenVM* vm);
-extern void workerAllocate(WrenVM* vm);
+extern void fileDelete(LiodasVM* vm);
+extern void fileOpen(LiodasVM* vm);
+extern void fileSizePath(LiodasVM* vm);
+extern void fileClose(LiodasVM* vm);
+extern void fileDescriptor(LiodasVM* vm);
+extern void fileReadBytes(LiodasVM* vm);
+extern void fileRealPath(LiodasVM* vm);
+extern void fileSize(LiodasVM* vm);
+extern void fileStat(LiodasVM* vm);
+extern void fileWriteBytes(LiodasVM* vm);
+extern void platformHomePath(LiodasVM* vm);
+extern void platformIsPosix(LiodasVM* vm);
+extern void platformName(LiodasVM* vm);
+extern void processAllArguments(LiodasVM* vm);
+extern void processCwd(LiodasVM* vm);
+extern void processPid(LiodasVM* vm);
+extern void processPpid(LiodasVM* vm);
+extern void processVersion(LiodasVM* vm);
+extern void statPath(LiodasVM* vm);
+extern void statBlockCount(LiodasVM* vm);
+extern void statBlockSize(LiodasVM* vm);
+extern void statDevice(LiodasVM* vm);
+extern void statGroup(LiodasVM* vm);
+extern void statInode(LiodasVM* vm);
+extern void statLinkCount(LiodasVM* vm);
+extern void statMode(LiodasVM* vm);
+extern void statSize(LiodasVM* vm);
+extern void statSpecialDevice(LiodasVM* vm);
+extern void statUser(LiodasVM* vm);
+extern void statIsDirectory(LiodasVM* vm);
+extern void statIsFile(LiodasVM* vm);
+extern void stdinIsRaw(LiodasVM* vm);
+extern void stdinIsRawSet(LiodasVM* vm);
+extern void stdinIsTerminal(LiodasVM* vm);
+extern void stdinReadStart(LiodasVM* vm);
+extern void stdinReadStop(LiodasVM* vm);
+extern void stdoutFlush(LiodasVM* vm);
+extern void schedulerCaptureMethods(LiodasVM* vm);
+extern void timerStartTimer(LiodasVM* vm);
+extern void workerAllocate(LiodasVM* vm);
 extern void workerFinalize(void* data);
-extern void workerSpawn(WrenVM* vm);
-extern void workerSpawnFile(WrenVM* vm);
-extern void workerSend(WrenVM* vm);
-extern void workerRecv(WrenVM* vm);
-extern void workerSendMessage(WrenVM* vm);
-extern void workerRecvMessage(WrenVM* vm);
+extern void workerSpawn(LiodasVM* vm);
+extern void workerSpawnFile(LiodasVM* vm);
+extern void workerSend(LiodasVM* vm);
+extern void workerRecv(LiodasVM* vm);
+extern void workerSendMessage(LiodasVM* vm);
+extern void workerRecvMessage(LiodasVM* vm);
 
 // The maximum number of foreign methods a single class defines. Ideally, we
 // would use variable-length arrays for each class in the table below, but
@@ -85,7 +85,7 @@ typedef struct
 {
   bool isStatic;
   const char* signature;
-  WrenForeignMethodFn method;
+  LiodasForeignMethodFn method;
 } MethodRegistry;
 
 // Describes one class in a built-in module.
@@ -125,8 +125,8 @@ typedef struct
 
 #define METHOD(signature, fn) { false, signature, fn },
 #define STATIC_METHOD(signature, fn) { true, signature, fn },
-#define ALLOCATE(fn) { true, "<allocate>", (WrenForeignMethodFn)fn },
-#define FINALIZE(fn) { true, "<finalize>", (WrenForeignMethodFn)fn },
+#define ALLOCATE(fn) { true, "<allocate>", (LiodasForeignMethodFn)fn },
+#define FINALIZE(fn) { true, "<finalize>", (LiodasForeignMethodFn)fn },
 
 // The array of built-in modules.
 static ModuleRegistry modules[] =
@@ -255,7 +255,7 @@ static ClassRegistry* findClass(ModuleRegistry* module, const char* name)
 }
 
 // Looks for a method with [signature] in [clas].
-static WrenForeignMethodFn findMethod(ClassRegistry* clas,
+static LiodasForeignMethodFn findMethod(ClassRegistry* clas,
                                       bool isStatic, const char* signature)
 {
   for (int i = 0; clas->methods[i].signature != NULL; i++)
@@ -271,16 +271,16 @@ static WrenForeignMethodFn findMethod(ClassRegistry* clas,
   return NULL;
 }
 
-void loadModuleComplete(WrenVM* vm, const char* name, struct WrenLoadModuleResult result)
+void loadModuleComplete(LiodasVM* vm, const char* name, struct LiodasLoadModuleResult result)
 {
   if (result.source == NULL) return;
 
   free((void*)result.source);
 }
 
-WrenLoadModuleResult loadBuiltInModule(const char* name)
+LiodasLoadModuleResult loadBuiltInModule(const char* name)
 {
-  WrenLoadModuleResult result = {0};
+  LiodasLoadModuleResult result = {0};
   ModuleRegistry* module = findModule(name);
   if (module == NULL) return result;
 
@@ -293,8 +293,8 @@ WrenLoadModuleResult loadBuiltInModule(const char* name)
   return result;
 }
 
-WrenForeignMethodFn bindBuiltInForeignMethod(
-    WrenVM* vm, const char* moduleName, const char* className, bool isStatic,
+LiodasForeignMethodFn bindBuiltInForeignMethod(
+    LiodasVM* vm, const char* moduleName, const char* className, bool isStatic,
     const char* signature)
 {
   // TODO: Assert instead of return NULL?
@@ -307,10 +307,10 @@ WrenForeignMethodFn bindBuiltInForeignMethod(
   return findMethod(clas, isStatic, signature);
 }
 
-WrenForeignClassMethods bindBuiltInForeignClass(
-    WrenVM* vm, const char* moduleName, const char* className)
+LiodasForeignClassMethods bindBuiltInForeignClass(
+    LiodasVM* vm, const char* moduleName, const char* className)
 {
-  WrenForeignClassMethods methods = { NULL, NULL };
+  LiodasForeignClassMethods methods = { NULL, NULL };
 
   ModuleRegistry* module = findModule(moduleName);
   if (module == NULL) return methods;
@@ -319,7 +319,7 @@ WrenForeignClassMethods bindBuiltInForeignClass(
   if (clas == NULL) return methods;
 
   methods.allocate = findMethod(clas, true, "<allocate>");
-  methods.finalize = (WrenFinalizerFn)findMethod(clas, true, "<finalize>");
+  methods.finalize = (LiodasFinalizerFn)findMethod(clas, true, "<finalize>");
 
   return methods;
 }

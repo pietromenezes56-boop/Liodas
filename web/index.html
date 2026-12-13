@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Wren Playground</title>
+<title>Liodas Playground</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 0; background: #1e1e2e; color: #cdd6f4; }
   #wrap { display: flex; height: 100vh; }
@@ -30,7 +30,7 @@
 <body>
 <div id="wrap">
   <div id="editor">
-    <textarea id="src" spellcheck="false">// Wren running in WebAssembly
+    <textarea id="src" spellcheck="false">// Liodas running in WebAssembly
 import "random" for Random
 
 var rng = Random.new()
@@ -44,15 +44,15 @@ System.print("random: %(rng.int)")
   </div>
   <pre id="output"></pre>
 </div>
-<script src="wren.js"></script>
+<script src="liodas.js"></script>
 <script>
-let runWren = null;
+let runLiodas = null;
 const output = document.getElementById('output');
 const status = document.getElementById('status');
 const src = document.getElementById('src');
 
-window.wrenWrite = (text) => { output.textContent += text; output.scrollTop = output.scrollHeight; };
-window.wrenError = (type, module, line, msg) => {
+window.liodasWrite = (text) => { output.textContent += text; output.scrollTop = output.scrollHeight; };
+window.liodasError = (type, module, line, msg) => {
   const el = document.createElement('span');
   el.className = 'err';
   el.textContent = type === 0
@@ -65,7 +65,7 @@ window.wrenError = (type, module, line, msg) => {
 function run() {
   output.textContent = '';
   status.textContent = 'running…';
-  const result = runWren(src.value);
+  const result = runLiodas(src.value);
   status.textContent = result === 0 ? 'ok' : `error (${result})`;
 }
 
@@ -79,10 +79,10 @@ src.addEventListener('keydown', (e) => {
   }
 });
 
-createWren().then((Module) => {
-  const runPtr = Module.cwrap('wrenWasmRun', 'number', ['string']);
-  runWren = runPtr;
-  Module._wrenWasmInit();
+createLiodas().then((Module) => {
+  const runPtr = Module.cwrap('liodasWasmRun', 'number', ['string']);
+  runLiodas = runPtr;
+  Module._liodasWasmInit();
   status.textContent = 'ready';
   run();
 }).catch((e) => { status.textContent = 'failed to load wasm: ' + e; });

@@ -17,46 +17,46 @@ void* testReallocateFn(void* ptr, size_t newSize, void* userData) {
   return realloc(ptr, newSize);
 }
 
-static void test(WrenVM* vm)
+static void test(LiodasVM* vm)
 {
-  WrenConfiguration configuration;
-  wrenInitConfiguration(&configuration);
+  LiodasConfiguration configuration;
+  liodasInitConfiguration(&configuration);
 
   // Should default to NULL.
   if (configuration.userData != NULL)
   {
-    wrenSetSlotBool(vm, 0, false);
+    liodasSetSlotBool(vm, 0, false);
     return;
   }
 
   configuration.reallocateFn = testReallocateFn;
   configuration.userData = (void*)data;
 
-  WrenVM* otherVM = wrenNewVM(&configuration);
+  LiodasVM* otherVM = liodasNewVM(&configuration);
 
   // Should be able to get it.
-  if (wrenGetUserData(otherVM) != data)
+  if (liodasGetUserData(otherVM) != data)
   {
-    wrenSetSlotBool(vm, 0, false);
-    wrenFreeVM(otherVM);
+    liodasSetSlotBool(vm, 0, false);
+    liodasFreeVM(otherVM);
     return;
   }
 
   // Should be able to set it.
-  wrenSetUserData(otherVM, (void*)otherData);
+  liodasSetUserData(otherVM, (void*)otherData);
 
-  if (wrenGetUserData(otherVM) != otherData)
+  if (liodasGetUserData(otherVM) != otherData)
   {
-    wrenSetSlotBool(vm, 0, false);
-    wrenFreeVM(otherVM);
+    liodasSetSlotBool(vm, 0, false);
+    liodasFreeVM(otherVM);
     return;
   }
 
-  wrenSetSlotBool(vm, 0, true);
-  wrenFreeVM(otherVM);
+  liodasSetSlotBool(vm, 0, true);
+  liodasFreeVM(otherVM);
 }
 
-WrenForeignMethodFn userDataBindMethod(const char* signature)
+LiodasForeignMethodFn userDataBindMethod(const char* signature)
 {
   if (strcmp(signature, "static UserData.test") == 0) return test;
 

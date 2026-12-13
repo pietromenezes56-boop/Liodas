@@ -2,56 +2,56 @@
 
 #include "get_variable.h"
 
-static void beforeDefined(WrenVM* vm)
+static void beforeDefined(LiodasVM* vm)
 {
-  wrenGetVariable(vm, "./test/api/get_variable", "A", 0);
+  liodasGetVariable(vm, "./test/api/get_variable", "A", 0);
 }
 
-static void afterDefined(WrenVM* vm)
+static void afterDefined(LiodasVM* vm)
 {
-  wrenGetVariable(vm, "./test/api/get_variable", "A", 0);
+  liodasGetVariable(vm, "./test/api/get_variable", "A", 0);
 }
 
-static void afterAssigned(WrenVM* vm)
+static void afterAssigned(LiodasVM* vm)
 {
-  wrenGetVariable(vm, "./test/api/get_variable", "A", 0);
+  liodasGetVariable(vm, "./test/api/get_variable", "A", 0);
 }
 
-static void otherSlot(WrenVM* vm)
+static void otherSlot(LiodasVM* vm)
 {
-  wrenEnsureSlots(vm, 3);
-  wrenGetVariable(vm, "./test/api/get_variable", "B", 2);
+  liodasEnsureSlots(vm, 3);
+  liodasGetVariable(vm, "./test/api/get_variable", "B", 2);
 
   // Move it into return position.
-  const char* string = wrenGetSlotString(vm, 2);
-  wrenSetSlotString(vm, 0, string);
+  const char* string = liodasGetSlotString(vm, 2);
+  liodasSetSlotString(vm, 0, string);
 }
 
-static void otherModule(WrenVM* vm)
+static void otherModule(LiodasVM* vm)
 {
-  wrenGetVariable(vm, "./test/api/get_variable_module", "Variable", 0);
+  liodasGetVariable(vm, "./test/api/get_variable_module", "Variable", 0);
 }
 
-static void hasVariable(WrenVM* vm)
+static void hasVariable(LiodasVM* vm)
 {
-  const char* module = wrenGetSlotString(vm, 1);
-  const char* variable = wrenGetSlotString(vm, 2);
+  const char* module = liodasGetSlotString(vm, 1);
+  const char* variable = liodasGetSlotString(vm, 2);
 
-  bool result = wrenHasVariable(vm, module, variable);
-  wrenEnsureSlots(vm, 1);
-  wrenSetSlotBool(vm, 0, result);
+  bool result = liodasHasVariable(vm, module, variable);
+  liodasEnsureSlots(vm, 1);
+  liodasSetSlotBool(vm, 0, result);
 }
 
-static void hasModule(WrenVM* vm)
+static void hasModule(LiodasVM* vm)
 {
-  const char* module = wrenGetSlotString(vm, 1);
+  const char* module = liodasGetSlotString(vm, 1);
 
-  bool result = wrenHasModule(vm, module);
-  wrenEnsureSlots(vm, 1);
-  wrenSetSlotBool(vm, 0, result);
+  bool result = liodasHasModule(vm, module);
+  liodasEnsureSlots(vm, 1);
+  liodasSetSlotBool(vm, 0, result);
 }
 
-WrenForeignMethodFn getVariableBindMethod(const char* signature)
+LiodasForeignMethodFn getVariableBindMethod(const char* signature)
 {
   if (strcmp(signature, "static GetVariable.beforeDefined()") == 0) return beforeDefined;
   if (strcmp(signature, "static GetVariable.afterDefined()") == 0) return afterDefined;

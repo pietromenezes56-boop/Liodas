@@ -2,24 +2,24 @@
 set -e
 
 # This build script only builds mac or linux right now, for CI.
-WREN_WD="projects/make"
-if [ -n "$WREN_TARGET_MAC" ]; then
-  WREN_WD="projects/make.mac"
+LIODAS_WD="projects/make"
+if [ -n "$LIODAS_TARGET_MAC" ]; then
+  LIODAS_WD="projects/make.mac"
 fi
 
-WREN_PY=${WREN_PY_BINARY:-python3}
+LIODAS_PY=${LIODAS_PY_BINARY:-python3}
 
-echo "using working directory '$WREN_WD' ..."
-echo "using python binary '$WREN_PY' ..."
+echo "using working directory '$LIODAS_WD' ..."
+echo "using python binary '$LIODAS_PY' ..."
 
-make -C $WREN_WD config=debug_64bit-no-nan-tagging
-$WREN_PY ./util/test.py --suffix=_d
+make -C $LIODAS_WD config=debug_64bit-no-nan-tagging
+$LIODAS_PY ./util/test.py --suffix=_d
 
-make -C $WREN_WD config=debug_64bit
-$WREN_PY ./util/test.py --suffix=_d
+make -C $LIODAS_WD config=debug_64bit
+$LIODAS_PY ./util/test.py --suffix=_d
 
-make -C $WREN_WD config=release_64bit-no-nan-tagging
-$WREN_PY ./util/test.py
+make -C $LIODAS_WD config=release_64bit-no-nan-tagging
+$LIODAS_PY ./util/test.py
 
-make -C $WREN_WD config=release_64bit
-$WREN_PY ./util/test.py
+make -C $LIODAS_WD config=release_64bit
+$LIODAS_PY ./util/test.py

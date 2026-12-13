@@ -1,28 +1,28 @@
-//For more details, visit https://wren.io/embedding/
+//For more details, visit https://liodas.io/embedding/
 
 #include <stdio.h>
-#include "wren.h"
+#include "liodas.h"
 
-static void writeFn(WrenVM* vm, const char* text)
+static void writeFn(LiodasVM* vm, const char* text)
 {
   printf("%s", text);
 }
 
-void errorFn(WrenVM* vm, WrenErrorType errorType,
+void errorFn(LiodasVM* vm, LiodasErrorType errorType,
              const char* module, const int line,
              const char* msg)
 {
   switch (errorType)
   {
-    case WREN_ERROR_COMPILE:
+    case LIODAS_ERROR_COMPILE:
     {
       printf("[%s line %d] [Error] %s\n", module, line, msg);
     } break;
-    case WREN_ERROR_STACK_TRACE:
+    case LIODAS_ERROR_STACK_TRACE:
     {
       printf("[%s line %d] in %s\n", module, line, msg);
     } break;
-    case WREN_ERROR_RUNTIME:
+    case LIODAS_ERROR_RUNTIME:
     {
       printf("[Runtime Error] %s\n", msg);
     } break;
@@ -32,27 +32,27 @@ void errorFn(WrenVM* vm, WrenErrorType errorType,
 int main()
 {
 
-  WrenConfiguration config;
-  wrenInitConfiguration(&config);
+  LiodasConfiguration config;
+  liodasInitConfiguration(&config);
     config.writeFn = &writeFn;
     config.errorFn = &errorFn;
-  WrenVM* vm = wrenNewVM(&config);
+  LiodasVM* vm = liodasNewVM(&config);
 
   const char* module = "main";
   const char* script = "System.print(\"I am running in a VM!\")";
 
-  WrenInterpretResult result = wrenInterpret(vm, module, script);
+  LiodasInterpretResult result = liodasInterpret(vm, module, script);
 
   switch (result)
   {
-    case WREN_RESULT_COMPILE_ERROR:
+    case LIODAS_RESULT_COMPILE_ERROR:
       { printf("Compile Error!\n"); } break;
-    case WREN_RESULT_RUNTIME_ERROR:
+    case LIODAS_RESULT_RUNTIME_ERROR:
       { printf("Runtime Error!\n"); } break;
-    case WREN_RESULT_SUCCESS:
+    case LIODAS_RESULT_SUCCESS:
       { printf("Success!\n"); } break;
   }
 
-  wrenFreeVM(vm);
+  liodasFreeVM(vm);
 
 }

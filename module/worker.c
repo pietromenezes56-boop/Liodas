@@ -1,5 +1,5 @@
-// Worker threads: each Worker runs Wren code on its own OS thread with its
-// own WrenVM (isolated heap, so no locking is needed on Wren objects).
+// Worker threads: each Worker runs Liodas code on its own OS thread with its
+// own LiodasVM (isolated heap, so no locking is needed on Liodas objects).
 // Workers communicate with their parent and each other through mailboxes that
 // carry serialized values (null, bool, num, string, list, map).
 
@@ -9,8 +9,8 @@
 
 #include "uv.h"
 
-#include "wren.h"
-#include "wren_vm.h"
+#include "liodas.h"
+#include "liodas_vm.h"
 
 #include "modules.h"
 
@@ -150,12 +150,12 @@ static void mailboxClose(Mailbox* box)
 #define MAX_WORKERS 256
 
 // Each WorkerState is intentionally never freed: the worker thread may still
-// reference it when the Wren-side Worker object is garbage collected. The
+// reference it when the Liodas-side Worker object is garbage collected. The
 // struct is tiny and the registry slot keeps ids stable.
 typedef struct
 {
   uv_thread_t thread;
-  WrenVM* vm;          // Owned by the worker thread; NULL until it starts.
+  LiodasVM* vm;          // Owned by the worker thread; NULL until it starts.
   Mailbox in;          // Messages from the parent to the worker.
   Mailbox out;         // Messages from the worker to the parent.
   char* code;          // Owned copy of the worker source.
@@ -187,17 +187,17 @@ static int registryAdd(WorkerState* state)
 // Value serialization
 // ---------------------------------------------------------------------------
 
-static void runtimeError(WrenVM* vm, const char* message)
+static void runtimeError(LiodasVM* vm, const char* message)
 {
   // Slot 0 is free to use for the error value in foreign methods.
-  wrenEnsureSlots(vm, 1);
-  wrenSetSlotString(vm, 0, message);
-  wrenAbortFiber(vm, 0);
+  liodasEnsureSlots(vm, 1);
+  liodasSetSlotString(vm, 0, message);
+  liodasAbortFiber(vm, 0);
 }
 
-// Serializes the Wren [value] into a freshly allocated MValue.
+// Serializes the Liodas [value] into a freshly allocated MValue.
 // Returns NULL and sets [error] if the value cannot be sent.
-static MValue* serializeValue(WrenVM* vm, Value value, const char** error)
+static MValue* serializeValue(LiodasVM* vm, Value value, const char** error)
 {
   if (IS_NULL(value)) return mvalueNew(M_NULL);
 
@@ -276,48 +276,48 @@ static MValue* serializeValue(WrenVM* vm, Value value, const char** error)
   return NULL;
 }
 
-// Rebuilds a Wren value from [m] and stores it in [slot] of [vm].
-static void deserializeValue(WrenVM* vm, MValue* m, int slot)
+// Rebuilds a Liodas value from [m] and stores it in [slot] of [vm].
+static void deserializeValue(LiodasVM* vm, MValue* m, int slot)
 {
   switch (m->type)
   {
     case M_NULL:
-      wrenSetSlotNull(vm, slot);
+      liodasSetSlotNull(vm, slot);
       break;
 
     case M_BOOL:
-      wrenSetSlotBool(vm, slot, m->boolean);
+      liodasSetSlotBool(vm, slot, m->boolean);
       break;
 
     case M_NUM:
-      wrenSetSlotDouble(vm, slot, m->number);
+      liodasSetSlotDouble(vm, slot, m->number);
       break;
 
     case M_STRING:
-      wrenSetSlotString(vm, slot, m->string);
+      liodasSetSlotString(vm, slot, m->string);
       break;
 
     case M_LIST:
     {
-      wrenSetSlotNewList(vm, slot);
+      liodasSetSlotNewList(vm, slot);
       for (int i = 0; i < m->count; i++)
       {
-        wrenEnsureSlots(vm, slot + 2);
+        liodasEnsureSlots(vm, slot + 2);
         deserializeValue(vm, m->items[i], slot + 1);
-        wrenInsertInList(vm, slot, i, slot + 1);
+        liodasInsertInList(vm, slot, i, slot + 1);
       }
       break;
     }
 
     case M_MAP:
     {
-      wrenSetSlotNewMap(vm, slot);
+      liodasSetSlotNewMap(vm, slot);
       for (int i = 0; i < m->mapCount; i++)
       {
-        wrenEnsureSlots(vm, slot + 3);
+        liodasEnsureSlots(vm, slot + 3);
         deserializeValue(vm, m->keys[i], slot + 1);
         deserializeValue(vm, m->values[i], slot + 2);
-        wrenSetMapValue(vm, slot, slot + 1, slot + 2);
+        liodasSetMapValue(vm, slot, slot + 1, slot + 2);
       }
       break;
     }
@@ -328,25 +328,25 @@ static void deserializeValue(WrenVM* vm, MValue* m, int slot)
 // Worker thread
 // ---------------------------------------------------------------------------
 
-static void workerWrite(WrenVM* vm, const char* text)
+static void workerWrite(LiodasVM* vm, const char* text)
 {
   printf("%s", text);
 }
 
-static void workerError(WrenVM* vm, WrenErrorType type,
+static void workerError(LiodasVM* vm, LiodasErrorType type,
                         const char* module, int line, const char* message)
 {
   switch (type)
   {
-    case WREN_ERROR_COMPILE:
+    case LIODAS_ERROR_COMPILE:
       fprintf(stderr, "[worker %s line %d] %s\n", module, line, message);
       break;
 
-    case WREN_ERROR_RUNTIME:
+    case LIODAS_ERROR_RUNTIME:
       fprintf(stderr, "[worker] %s\n", message);
       break;
 
-    case WREN_ERROR_STACK_TRACE:
+    case LIODAS_ERROR_STACK_TRACE:
       fprintf(stderr, "[worker %s line %d] in %s\n", module, line, message);
       break;
   }
@@ -354,16 +354,16 @@ static void workerError(WrenVM* vm, WrenErrorType type,
 
 // Loads only the "worker" module inside worker VMs. Other modules (io, os,
 // etc.) depend on the parent process's event loop and are unavailable.
-static WrenLoadModuleResult workerLoadModule(WrenVM* vm, const char* module)
+static LiodasLoadModuleResult workerLoadModule(LiodasVM* vm, const char* module)
 {
-  WrenLoadModuleResult result = {0};
+  LiodasLoadModuleResult result = {0};
 
   if (strcmp(module, "worker") != 0) return result;
 
   return loadBuiltInModule(module);
 }
 
-static WrenForeignMethodFn workerBindForeign(WrenVM* vm, const char* module,
+static LiodasForeignMethodFn workerBindForeign(LiodasVM* vm, const char* module,
     const char* className, bool isStatic, const char* signature)
 {
   return bindBuiltInForeignMethod(vm, module, className, isStatic, signature);
@@ -373,15 +373,15 @@ static void workerMain(void* arg)
 {
   WorkerState* state = (WorkerState*)arg;
 
-  WrenConfiguration config;
-  wrenInitConfiguration(&config);
+  LiodasConfiguration config;
+  liodasInitConfiguration(&config);
   config.bindForeignMethodFn = workerBindForeign;
   config.loadModuleFn = workerLoadModule;
   config.writeFn = workerWrite;
   config.errorFn = workerError;
   config.userData = state;
 
-  WrenVM* vm = wrenNewVM(&config);
+  LiodasVM* vm = liodasNewVM(&config);
   state->vm = vm;
 
   // Give the worker access to Worker.sendMessage/recvMessage.
@@ -392,14 +392,14 @@ static void workerMain(void* arg)
   memcpy(source, prelude, preludeLength);
   memcpy(source + preludeLength, state->code, codeLength + 1);
 
-  wrenInterpret(vm, "worker_main", source);
+  liodasInterpret(vm, "worker_main", source);
   free(source);
 
   // Signal completion so blocked receivers wake up.
   mailboxClose(&state->out);
   mailboxClose(&state->in);
 
-  wrenFreeVM(vm);
+  liodasFreeVM(vm);
   state->vm = NULL;
   state->exited = true;
 
@@ -414,10 +414,10 @@ static void workerMain(void* arg)
 // ---------------------------------------------------------------------------
 
 // <allocate>: stores the worker id passed to `Worker.new_(id)`.
-void workerAllocate(WrenVM* vm)
+void workerAllocate(LiodasVM* vm)
 {
-  int* id = (int*)wrenSetSlotNewForeign(vm, 0, 0, sizeof(int));
-  *id = (int)wrenGetSlotDouble(vm, 1);
+  int* id = (int*)liodasSetSlotNewForeign(vm, 0, 0, sizeof(int));
+  *id = (int)liodasGetSlotDouble(vm, 1);
 }
 
 // <finalize>: wakes up anyone blocked on this worker's mailboxes.
@@ -455,7 +455,7 @@ static char* readWorkerFile(const char* path)
 }
 
 // Shared implementation for Worker.spawn_ and Worker.spawnFile_.
-static void spawnWorker(WrenVM* vm, const char* code)
+static void spawnWorker(LiodasVM* vm, const char* code)
 {
   WorkerState* state = (WorkerState*)calloc(1, sizeof(WorkerState));
   state->code = strdup(code);
@@ -480,19 +480,19 @@ static void spawnWorker(WrenVM* vm, const char* code)
     return;
   }
 
-  wrenSetSlotDouble(vm, 0, id);
+  liodasSetSlotDouble(vm, 0, id);
 }
 
 // Worker.spawn_(code): creates the thread and returns its registry id.
-void workerSpawn(WrenVM* vm)
+void workerSpawn(LiodasVM* vm)
 {
-  spawnWorker(vm, wrenGetSlotString(vm, 1));
+  spawnWorker(vm, liodasGetSlotString(vm, 1));
 }
 
 // Worker.spawnFile_(path): reads the file and spawns a worker with it.
-void workerSpawnFile(WrenVM* vm)
+void workerSpawnFile(LiodasVM* vm)
 {
-  const char* path = wrenGetSlotString(vm, 1);
+  const char* path = liodasGetSlotString(vm, 1);
   char* code = readWorkerFile(path);
   if (code == NULL)
   {
@@ -505,9 +505,9 @@ void workerSpawnFile(WrenVM* vm)
 }
 
 // worker.send_(value): serializes the value and queues it for the worker.
-void workerSend(WrenVM* vm)
+void workerSend(LiodasVM* vm)
 {
-  int id = *(int*)wrenGetSlotForeign(vm, 0);
+  int id = *(int*)liodasGetSlotForeign(vm, 0);
   WorkerState* state = registryGet(id);
   if (state == NULL)
   {
@@ -524,13 +524,13 @@ void workerSend(WrenVM* vm)
   }
 
   mailboxPush(&state->in, message);
-  wrenSetSlotNull(vm, 0);
+  liodasSetSlotNull(vm, 0);
 }
 
 // worker.recv_(): blocks until the worker sends a value or exits.
-void workerRecv(WrenVM* vm)
+void workerRecv(LiodasVM* vm)
 {
-  int id = *(int*)wrenGetSlotForeign(vm, 0);
+  int id = *(int*)liodasGetSlotForeign(vm, 0);
   WorkerState* state = registryGet(id);
   if (state == NULL)
   {
@@ -542,7 +542,7 @@ void workerRecv(WrenVM* vm)
   if (message == NULL)
   {
     // Worker exited and there is nothing left to receive.
-    wrenSetSlotNull(vm, 0);
+    liodasSetSlotNull(vm, 0);
     return;
   }
 
@@ -552,9 +552,9 @@ void workerRecv(WrenVM* vm)
 
 // Worker.sendMessage_(value): called inside a worker VM to reply to the
 // parent. The worker's own mailbox is found through the VM's user data.
-void workerSendMessage(WrenVM* vm)
+void workerSendMessage(LiodasVM* vm)
 {
-  WorkerState* state = (WorkerState*)wrenGetUserData(vm);
+  WorkerState* state = (WorkerState*)liodasGetUserData(vm);
   if (state == NULL)
   {
     runtimeError(vm, "Worker.sendMessage can only be called inside a worker.");
@@ -570,14 +570,14 @@ void workerSendMessage(WrenVM* vm)
   }
 
   mailboxPush(&state->out, message);
-  wrenSetSlotNull(vm, 0);
+  liodasSetSlotNull(vm, 0);
 }
 
 // Worker.recvMessage_(): called inside a worker VM to receive the next
 // message from the parent. Returns null when the parent is done sending.
-void workerRecvMessage(WrenVM* vm)
+void workerRecvMessage(LiodasVM* vm)
 {
-  WorkerState* state = (WorkerState*)wrenGetUserData(vm);
+  WorkerState* state = (WorkerState*)liodasGetUserData(vm);
   if (state == NULL)
   {
     runtimeError(vm, "Worker.recvMessage can only be called inside a worker.");
@@ -587,7 +587,7 @@ void workerRecvMessage(WrenVM* vm)
   MValue* message = mailboxPop(&state->in);
   if (message == NULL)
   {
-    wrenSetSlotNull(vm, 0);
+    liodasSetSlotNull(vm, 0);
     return;
   }
 

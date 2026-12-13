@@ -10,18 +10,18 @@
 #include "vm.h"
 
 // The single VM instance that the CLI uses.
-static WrenVM* vm;
+static LiodasVM* vm;
 
-static WrenBindForeignMethodFn bindMethodFn = NULL;
-static WrenBindForeignClassFn bindClassFn = NULL;
-static WrenForeignMethodFn afterLoadFn = NULL;
+static LiodasBindForeignMethodFn bindMethodFn = NULL;
+static LiodasBindForeignClassFn bindClassFn = NULL;
+static LiodasForeignMethodFn afterLoadFn = NULL;
 
 static uv_loop_t* loop;
 
 // TODO: This isn't currently used, but probably will be when package imports
 // are supported. If not then, then delete this.
 static char* rootDirectory = NULL;
-static Path* wrenModulesDirectory = NULL;
+static Path* liodasModulesDirectory = NULL;
 
 // The exit code to use unless some other error overrides it.
 int defaultExitCode = 0;
@@ -89,13 +89,13 @@ static Path* realPath(Path* path)
 }
 
 // Starting at [rootDirectory], walks up containing directories looking for a
-// nearby "wren_modules" directory. If found, stores it in
-// [wrenModulesDirectory].
+// nearby "liodas_modules" directory. If found, stores it in
+// [liodasModulesDirectory].
 //
-// If [wrenModulesDirectory] has already been found, does nothing.
+// If [liodasModulesDirectory] has already been found, does nothing.
 static void findModulesDirectory()
 {
-  if (wrenModulesDirectory != NULL) return;
+  if (liodasModulesDirectory != NULL) return;
   
   Path* searchDirectory = pathNew(rootDirectory);
   Path* lastPath = realPath(searchDirectory);
@@ -104,12 +104,12 @@ static void findModulesDirectory()
   for (;;)
   {
     Path* modulesDirectory = pathNew(searchDirectory->chars);
-    pathJoin(modulesDirectory, "wren_modules");
+    pathJoin(modulesDirectory, "liodas_modules");
     
     if (isDirectory(modulesDirectory))
     {
       pathNormalize(modulesDirectory);
-      wrenModulesDirectory = modulesDirectory;
+      liodasModulesDirectory = modulesDirectory;
       break;
     }
     
@@ -140,7 +140,7 @@ static void findModulesDirectory()
 //   containing [importer] and then normalized.
 //
 //   For example, importing "./a/./b/../c" from "./d/e/f" gives you "./d/e/a/c".
-static const char* resolveModule(WrenVM* vm, const char* importer,
+static const char* resolveModule(LiodasVM* vm, const char* importer,
                                  const char* module)
 {
   // Logical import strings are used as-is and need no resolution.
@@ -165,22 +165,22 @@ static const char* resolveModule(WrenVM* vm, const char* importer,
 //
 // Returns it if found, or NULL if the module could not be found. Exits if the
 // module was found but could not be read.
-static WrenLoadModuleResult loadModule(WrenVM* vm, const char* module)
+static LiodasLoadModuleResult loadModule(LiodasVM* vm, const char* module)
 {
-  WrenLoadModuleResult result = {0};
+  LiodasLoadModuleResult result = {0};
   Path* filePath;
   if (pathType(module) == PATH_TYPE_SIMPLE)
   {
-    // If there is no "wren_modules" directory, then the only logical imports
+    // If there is no "liodas_modules" directory, then the only logical imports
     // we can handle are built-in ones. Let the VM try to handle it.
     findModulesDirectory();
-    if (wrenModulesDirectory == NULL) return loadBuiltInModule(module);
+    if (liodasModulesDirectory == NULL) return loadBuiltInModule(module);
     
     // TODO: Should we explicitly check for the existence of the module's base
-    // directory inside "wren_modules" here?
+    // directory inside "liodas_modules" here?
     
-    // Look up the module in "wren_modules".
-    filePath = pathNew(wrenModulesDirectory->chars);
+    // Look up the module in "liodas_modules".
+    filePath = pathNew(liodasModulesDirectory->chars);
     pathJoin(filePath, module);
     
     // If the module is a single bare name, treat it as a module with the same
@@ -193,8 +193,8 @@ static WrenLoadModuleResult loadModule(WrenVM* vm, const char* module)
     filePath = pathNew(module);
   }
   
-  // Add a ".wren" file extension.
-  pathAppendString(filePath, ".wren");
+  // Add a ".liodas" file extension.
+  pathAppendString(filePath, ".liodas");
 
   result.onComplete = loadModuleComplete;
   result.source = readFile(filePath->chars);
@@ -210,16 +210,16 @@ static WrenLoadModuleResult loadModule(WrenVM* vm, const char* module)
 
 // Binds foreign methods declared in either built in modules, or the injected
 // API test modules.
-static WrenForeignMethodFn bindForeignMethod(WrenVM* vm, const char* module,
+static LiodasForeignMethodFn bindForeignMethod(LiodasVM* vm, const char* module,
     const char* className, bool isStatic, const char* signature)
 {
-  WrenForeignMethodFn method = bindBuiltInForeignMethod(vm, module, className,
+  LiodasForeignMethodFn method = bindBuiltInForeignMethod(vm, module, className,
                                                         isStatic, signature);
   if (method != NULL) return method;
   
   if (bindMethodFn != NULL)
   {
-    WrenForeignMethodFn method =
+    LiodasForeignMethodFn method =
         bindMethodFn(vm, module, className, isStatic, signature);
     if (method != NULL) return method;
   }
@@ -230,16 +230,16 @@ static WrenForeignMethodFn bindForeignMethod(WrenVM* vm, const char* module,
 
 // Binds foreign classes declared in either built in modules, or the injected
 // API test modules.
-static WrenForeignClassMethods bindForeignClass(
-    WrenVM* vm, const char* module, const char* className)
+static LiodasForeignClassMethods bindForeignClass(
+    LiodasVM* vm, const char* module, const char* className)
 {
-  WrenForeignClassMethods methods = bindBuiltInForeignClass(vm, module,
+  LiodasForeignClassMethods methods = bindBuiltInForeignClass(vm, module,
                                                             className);
   if (methods.allocate != NULL) return methods;
 
   if (bindClassFn != NULL)
   {
-    WrenForeignClassMethods bound =
+    LiodasForeignClassMethods bound =
         bindClassFn(vm, module, className);
     if (bound.allocate != NULL) return bound;
   }
@@ -251,28 +251,28 @@ static WrenForeignClassMethods bindForeignClass(
 const char* getModulesDirectory()
 {
   findModulesDirectory();
-  return wrenModulesDirectory != NULL ? wrenModulesDirectory->chars : NULL;
+  return liodasModulesDirectory != NULL ? liodasModulesDirectory->chars : NULL;
 }
 
-static void writeFn(WrenVM* vm, const char* text)
+static void writeFn(LiodasVM* vm, const char* text)
 {
   printf("%s", text);
 }
 
-static void reportError(WrenVM* vm, WrenErrorType type,
+static void reportError(LiodasVM* vm, LiodasErrorType type,
                         const char* module, int line, const char* message)
 {
   switch (type)
   {
-    case WREN_ERROR_COMPILE:
+    case LIODAS_ERROR_COMPILE:
       fprintf(stderr, "[%s line %d] %s\n", module, line, message);
       break;
       
-    case WREN_ERROR_RUNTIME:
+    case LIODAS_ERROR_RUNTIME:
       fprintf(stderr, "%s\n", message);
       break;
       
-    case WREN_ERROR_STACK_TRACE:
+    case LIODAS_ERROR_STACK_TRACE:
       fprintf(stderr, "[%s line %d] in %s\n", module, line, message);
       break;
   }
@@ -280,8 +280,8 @@ static void reportError(WrenVM* vm, WrenErrorType type,
 
 static void initVM()
 {
-  WrenConfiguration config;
-  wrenInitConfiguration(&config);
+  LiodasConfiguration config;
+  liodasInitConfiguration(&config);
 
   config.bindForeignMethodFn = bindForeignMethod;
   config.bindForeignClassFn = bindForeignClass;
@@ -292,7 +292,7 @@ static void initVM()
 
   // Since we're running in a standalone process, be generous with memory.
   config.initialHeapSize = 1024 * 1024 * 100;
-  vm = wrenNewVM(&config);
+  vm = liodasNewVM(&config);
 
   // Initialize the event loop.
   loop = (uv_loop_t*)malloc(sizeof(uv_loop_t));
@@ -307,14 +307,14 @@ static void freeVM()
   uv_loop_close(loop);
   free(loop);
   
-  wrenFreeVM(vm);
+  liodasFreeVM(vm);
 
   uv_tty_reset_mode();
   
-  if (wrenModulesDirectory != NULL) pathFree(wrenModulesDirectory);
+  if (liodasModulesDirectory != NULL) pathFree(liodasModulesDirectory);
 }
 
-WrenInterpretResult runFile(const char* path)
+LiodasInterpretResult runFile(const char* path)
 {
   char* source = readFile(path);
   if (source == NULL)
@@ -326,9 +326,9 @@ WrenInterpretResult runFile(const char* path)
   // If it looks like a relative path, make it explicitly relative so that we
   // can distinguish it from logical paths.
   // TODO: It might be nice to be able to run scripts from within a surrounding
-  // "wren_modules" directory by passing in a simple path like "foo/bar". In
+  // "liodas_modules" directory by passing in a simple path like "foo/bar". In
   // that case, here, we could check to see whether the give path exists inside
-  // "wren_modules" or as a relative path and choose to add "./" or not based
+  // "liodas_modules" or as a relative path and choose to add "./" or not based
   // on that.
   Path* module = pathNew(path);
   if (pathType(module->chars) == PATH_TYPE_SIMPLE)
@@ -352,11 +352,11 @@ WrenInterpretResult runFile(const char* path)
   
   initVM();
 
-  WrenInterpretResult result = wrenInterpret(vm, module->chars, source);
+  LiodasInterpretResult result = liodasInterpret(vm, module->chars, source);
 
   if (afterLoadFn != NULL) afterLoadFn(vm);
   
-  if (result == WREN_RESULT_SUCCESS)
+  if (result == LIODAS_RESULT_SUCCESS)
   {
     uv_run(loop, UV_RUN_DEFAULT);
   }
@@ -370,18 +370,18 @@ WrenInterpretResult runFile(const char* path)
   return result;
 }
 
-WrenInterpretResult runRepl()
+LiodasInterpretResult runRepl()
 {
   // This cast is safe since we don't try to free the string later.
   rootDirectory = (char*)".";
   initVM();
 
   printf("\\\\/\"-\n");
-  printf(" \\_/   wren v%s\n", WREN_VERSION_STRING);
+  printf(" \\_/   liodas v%s\n", LIODAS_VERSION_STRING);
 
-  WrenInterpretResult result = wrenInterpret(vm, "<repl>", "import \"repl\"\n");
+  LiodasInterpretResult result = liodasInterpret(vm, "<repl>", "import \"repl\"\n");
   
-  if (result == WREN_RESULT_SUCCESS)
+  if (result == LIODAS_RESULT_SUCCESS)
   {
     uv_run(loop, UV_RUN_DEFAULT);
   }
@@ -391,7 +391,7 @@ WrenInterpretResult runRepl()
   return result;
 }
 
-WrenVM* getVM()
+LiodasVM* getVM()
 {
   return vm;
 }
@@ -411,9 +411,9 @@ void setExitCode(int exitCode)
   defaultExitCode = exitCode;
 }
 
-void setTestCallbacks(WrenBindForeignMethodFn bindMethod,
-                      WrenBindForeignClassFn bindClass,
-                      WrenForeignMethodFn afterLoad)
+void setTestCallbacks(LiodasBindForeignMethodFn bindMethod,
+                      LiodasBindForeignClassFn bindClass,
+                      LiodasForeignMethodFn afterLoad)
 {
   bindMethodFn = bindMethod;
   bindClassFn = bindClass;

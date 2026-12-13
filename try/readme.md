@@ -1,6 +1,6 @@
-# try wren implementation
+# try liodas implementation
 
-This is the code to build the https://wren.io/try wasm component.
+This is the code to build the https://liodas.io/try wasm component.
 
 ### How to build
 
@@ -17,14 +17,14 @@ That should be all. This builds a js + wasm file for the page.
 
 The page is at `doc/site/try/template.html`.
 
-It loads `wren_try.js` which loads `wren_try.wasm`.
-The page uses emscripten API to call the `wren_compile` C function, found in `main.try.c`.
+It loads `liodas_try.js` which loads `liodas_try.wasm`.
+The page uses emscripten API to call the `liodas_compile` C function, found in `main.try.c`.
 The page hooks up `printf` logging to the console for display.
 
 ### Notes
 
-- The binaries land in `bin/wren_try.wasm` and `bin/wren_try.js` when building
+- The binaries land in `bin/liodas_try.wasm` and `bin/liodas_try.js` when building
 - The default html output from emsripten is not used, `doc/site/try/template.html` is
-- The wren_try.js and wren_try.wasm files are copied to `doc/site/static`
+- The liodas_try.js and liodas_try.wasm files are copied to `doc/site/static`
 - The make project is a modified version of `projects/make`
 - The code relies on code in `test/`

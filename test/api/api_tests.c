@@ -2,8 +2,8 @@
 
 static const char* testName = NULL;
 
-WrenForeignMethodFn APITest_bindForeignMethod(
-    WrenVM* vm, const char* module, const char* className,
+LiodasForeignMethodFn APITest_bindForeignMethod(
+    LiodasVM* vm, const char* module, const char* className,
     bool isStatic, const char* signature)
 {
   if (strncmp(module, "./test/", 7) != 0) return NULL;
@@ -17,7 +17,7 @@ WrenForeignMethodFn APITest_bindForeignMethod(
   strcat(fullName, ".");
   strcat(fullName, signature);
 
-  WrenForeignMethodFn method = NULL;
+  LiodasForeignMethodFn method = NULL;
 
   method = benchmarkBindMethod(fullName);
   if (method != NULL) return method;
@@ -61,10 +61,10 @@ WrenForeignMethodFn APITest_bindForeignMethod(
   return NULL;
 }
 
-WrenForeignClassMethods APITest_bindForeignClass(
-    WrenVM* vm, const char* module, const char* className)
+LiodasForeignClassMethods APITest_bindForeignClass(
+    LiodasVM* vm, const char* module, const char* className)
 {
-  WrenForeignClassMethods methods = { NULL, NULL };
+  LiodasForeignClassMethods methods = { NULL, NULL };
   if (strncmp(module, "./test/api", 7) != 0) return methods;
 
   foreignClassBindClass(className, &methods);
@@ -82,26 +82,26 @@ WrenForeignClassMethods APITest_bindForeignClass(
   return methods;
 }
 
-int APITest_Run(WrenVM* vm, const char* inTestName)
+int APITest_Run(LiodasVM* vm, const char* inTestName)
 {
   testName = inTestName;
-  if (strstr(inTestName, "/call.wren") != NULL)
+  if (strstr(inTestName, "/call.liodas") != NULL)
   {
     return callRunTests(vm);
   }
-  else if (strstr(inTestName, "/call_calls_foreign.wren") != NULL)
+  else if (strstr(inTestName, "/call_calls_foreign.liodas") != NULL)
   {
     return callCallsForeignRunTests(vm);
   }
-  else if (strstr(inTestName, "/call_wren_call_root.wren") != NULL)
+  else if (strstr(inTestName, "/call_liodas_call_root.liodas") != NULL)
   {
-    return callWrenCallRootRunTests(vm);
+    return callLiodasCallRootRunTests(vm);
   }
-  else if (strstr(inTestName, "/reset_stack_after_call_abort.wren") != NULL)
+  else if (strstr(inTestName, "/reset_stack_after_call_abort.liodas") != NULL)
   {
     return resetStackAfterCallAbortRunTests(vm);
   }
-  else if (strstr(inTestName, "/reset_stack_after_foreign_construct.wren") != NULL)
+  else if (strstr(inTestName, "/reset_stack_after_foreign_construct.liodas") != NULL)
   {
     return resetStackAfterForeignConstructRunTests(vm);
   }

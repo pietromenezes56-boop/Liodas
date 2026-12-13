@@ -1,9 +1,9 @@
 #!/bin/sh
-# Builds wren.exe (as `wren`) and the example engine plugin for Linux/macOS.
+# Builds liodas.exe (as `liodas`) and the example engine plugin for Linux/macOS.
 #
 # Usage:
 #   ./build_linux.sh            # build everything
-#   ./build_linux.sh plugin     # only (re)build wren_modules/engine/engine.so
+#   ./build_linux.sh plugin     # only (re)build liodas_modules/engine/engine.so
 #
 # Requires: gcc/clang, POSIX threads. On macOS use clang; -ldl may be absent.
 set -e
@@ -31,7 +31,7 @@ build_vm() {
     "$CC" $CFLAGS $INCS -c "deps/libuv/src/unix/$f.c" -o "$OBJ/libuv/unix_$f.o"
   done
 
-  echo "== wren VM =="
+  echo "== liodas VM =="
   for f in src/vm/*.c src/optional/*.c; do
     "$CC" $CFLAGS $INCS -c "$f" -o "$OBJ/vm/$(basename "$f" .c).o"
   done
@@ -47,16 +47,16 @@ build_vm() {
 
   echo "== link =="
   mkdir -p "$OUT"
-  # -rdynamic exports the wren* API symbols so plugin .so files can resolve
+  # -rdynamic exports the liodas* API symbols so plugin .so files can resolve
   # them at dlopen() time.
-  "$CC" -o "$OUT/wren" "$OBJ"/libuv/*.o "$OBJ"/vm/*.o "$OBJ"/cli/*.o "$OBJ"/module/*.o \
+  "$CC" -o "$OUT/liodas" "$OBJ"/libuv/*.o "$OBJ"/vm/*.o "$OBJ"/cli/*.o "$OBJ"/module/*.o \
     -lpthread -ldl -lrt -lm -Wl,--export-dynamic
 }
 
 build_plugin() {
-  mkdir -p "$OBJ/plugin" wren_modules/engine
+  mkdir -p "$OBJ/plugin" liodas_modules/engine
   echo "== engine plugin =="
-  "$CC" $CFLAGS $INCS -fPIC -shared plugin/engine.c -o wren_modules/engine/engine.so
+  "$CC" $CFLAGS $INCS -fPIC -shared plugin/engine.c -o liodas_modules/engine/engine.so
 }
 
 case "${1:-all}" in
@@ -66,4 +66,4 @@ case "${1:-all}" in
   *)      echo "usage: $0 [all|vm|plugin]" >&2; exit 64 ;;
 esac
 
-echo "Done. Run: $OUT/wren demo/plugin.wren"
+echo "Done. Run: $OUT/liodas demo/plugin.liodas"

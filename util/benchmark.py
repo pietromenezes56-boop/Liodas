@@ -31,16 +31,16 @@ from os.path import relpath
 # language's performance for a given benchmark. It compares by running time
 # and score, which is just the inverse running time.
 #
-# For Wren benchmarks, it can also compare against a "baseline". That's a
-# recorded result of a previous run of the Wren benchmarks. This is useful --
-# critical, actually -- for seeing how Wren performance changes. Generating a
+# For Liodas benchmarks, it can also compare against a "baseline". That's a
+# recorded result of a previous run of the Liodas benchmarks. This is useful --
+# critical, actually -- for seeing how Liodas performance changes. Generating a
 # set of baselines before a change to the VM and then comparing those to the
 # performance after a change is how we track improvements and regressions.
 #
 # To generate a baseline file, run this script with "--generate-baseline".
 
-WREN_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-WREN_BIN = os.path.join(WREN_DIR, 'bin')
+LIODAS_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+LIODAS_BIN = os.path.join(LIODAS_DIR, 'bin')
 BENCHMARK_DIR = os.path.join('test', 'benchmark')
 BENCHMARK_DIR = relpath(BENCHMARK_DIR).replace("\\", "/")
 
@@ -95,7 +95,7 @@ BENCHMARK("map_string", r"""12799920000""")
 BENCHMARK("string_equals", r"""3000000""")
 
 LANGUAGES = [
-  ("wren",           [os.path.join(WREN_BIN, 'wren_test')], ".wren"),
+  ("liodas",           [os.path.join(LIODAS_BIN, 'liodas_test')], ".liodas"),
   ("dart",           ["fletch", "run"],                ".dart"),
   ("lua",            ["lua"],                          ".lua"),
   ("luajit (-joff)", ["luajit", "-joff"],              ".lua"),
@@ -200,7 +200,7 @@ def run_benchmark_language(benchmark, language, benchmark_result):
   score = get_score(best)
 
   comparison = ""
-  if language[0] == "wren":
+  if language[0] == "liodas":
     if benchmark[2] != None:
       ratio = 100 * score / benchmark[2]
       comparison =  "{:6.2f}% relative to baseline".format(ratio)
@@ -211,9 +211,9 @@ def run_benchmark_language(benchmark, language, benchmark_result):
     else:
       comparison = "no baseline"
   else:
-    # Hack: assumes wren gets run first.
-    wren_score = benchmark_result["wren"]["score"]
-    ratio = 100.0 * wren_score / score
+    # Hack: assumes liodas gets run first.
+    liodas_score = benchmark_result["liodas"]["score"]
+    ratio = 100.0 * liodas_score / score
     comparison =  "{:6.2f}%".format(ratio)
     if ratio > 105:
       comparison = green(comparison)
@@ -324,8 +324,8 @@ def print_html():
       time = float(min(result["times"]))
       ratio = int(100 * time / highest)
       css_class = "chart-bar"
-      if language == "wren":
-        css_class += " wren"
+      if language == "liodas":
+        css_class += " liodas"
       print('  <tr>')
       print('    <th>{}</th><td><div class="{}" style="width: {}%;">{:4.2f}s&nbsp;</div></td>'.format(
           language, css_class, ratio, time))

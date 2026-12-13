@@ -1,7 +1,7 @@
 #ifndef scheduler_h
 #define scheduler_h
 
-#include "wren.h"
+#include "liodas.h"
 
 // Sets up the API stack to call one of the resume methods on Scheduler.
 //
@@ -10,10 +10,10 @@
 // on the stack and then call [schedulerFinishResume] to complete the call.
 //
 // Otherwise, the call resumes immediately. Releases [fiber] when called.
-void schedulerResume(WrenHandle* fiber, bool hasArgument);
+void schedulerResume(LiodasHandle* fiber, bool hasArgument);
 
 void schedulerFinishResume();
-void schedulerResumeError(WrenHandle* fiber, const char* error);
+void schedulerResumeError(LiodasHandle* fiber, const char* error);
 
 void schedulerShutdown();
 

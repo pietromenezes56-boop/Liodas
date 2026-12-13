@@ -1,16 +1,16 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "wren.h"
+#include "liodas.h"
 
-static void counterAllocate(WrenVM* vm)
+static void counterAllocate(LiodasVM* vm)
 {
-  double* counter = (double*)wrenSetSlotNewForeign(vm, 0, 0, sizeof(double));
-  *counter = wrenGetSlotDouble(vm, 1);
+  double* counter = (double*)liodasSetSlotNewForeign(vm, 0, 0, sizeof(double));
+  *counter = liodasGetSlotDouble(vm, 1);
 }
 
 void resetStackAfterForeignConstructBindClass(
-    const char* className, WrenForeignClassMethods* methods)
+    const char* className, LiodasForeignClassMethods* methods)
 {
   if (strcmp(className, "ResetStackForeign") == 0)
   {
@@ -19,29 +19,29 @@ void resetStackAfterForeignConstructBindClass(
   }
 }
 
-int resetStackAfterForeignConstructRunTests(WrenVM* vm)
+int resetStackAfterForeignConstructRunTests(LiodasVM* vm)
 {
-  wrenEnsureSlots(vm, 1);
-  wrenGetVariable(vm,
+  liodasEnsureSlots(vm, 1);
+  liodasGetVariable(vm,
       "./test/api/reset_stack_after_foreign_construct", "Test", 0);
-  WrenHandle* testClass = wrenGetSlotHandle(vm, 0);
+  LiodasHandle* testClass = liodasGetSlotHandle(vm, 0);
 
-  WrenHandle* callConstruct = wrenMakeCallHandle(vm, "callConstruct()");
-  WrenHandle* afterConstruct = wrenMakeCallHandle(vm, "afterConstruct(_,_)");
+  LiodasHandle* callConstruct = liodasMakeCallHandle(vm, "callConstruct()");
+  LiodasHandle* afterConstruct = liodasMakeCallHandle(vm, "afterConstruct(_,_)");
 
-  wrenEnsureSlots(vm, 1);
-  wrenSetSlotHandle(vm, 0, testClass);
-  wrenCall(vm, callConstruct);
+  liodasEnsureSlots(vm, 1);
+  liodasSetSlotHandle(vm, 0, testClass);
+  liodasCall(vm, callConstruct);
 
-  wrenEnsureSlots(vm, 3);
-  wrenSetSlotHandle(vm, 0, testClass);
-  wrenSetSlotDouble(vm, 1, 1.0);
-  wrenSetSlotDouble(vm, 2, 2.0);
-  wrenCall(vm, afterConstruct);
+  liodasEnsureSlots(vm, 3);
+  liodasSetSlotHandle(vm, 0, testClass);
+  liodasSetSlotDouble(vm, 1, 1.0);
+  liodasSetSlotDouble(vm, 2, 2.0);
+  liodasCall(vm, afterConstruct);
 
-  wrenReleaseHandle(vm, testClass);
-  wrenReleaseHandle(vm, callConstruct);
-  wrenReleaseHandle(vm, afterConstruct);
+  liodasReleaseHandle(vm, testClass);
+  liodasReleaseHandle(vm, callConstruct);
+  liodasReleaseHandle(vm, afterConstruct);
 
   return 0;
 }

@@ -1,4 +1,4 @@
-#include "wren.h"
+#include "liodas.h"
 
-WrenForeignMethodFn slotsBindMethod(const char* signature);
-void slotsBindClass(const char* className, WrenForeignClassMethods* methods);
+LiodasForeignMethodFn slotsBindMethod(const char* signature);
+void slotsBindClass(const char* className, LiodasForeignClassMethods* methods);

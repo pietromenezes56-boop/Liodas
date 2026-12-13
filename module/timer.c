@@ -5,7 +5,7 @@
 
 #include "scheduler.h"
 #include "vm.h"
-#include "wren.h"
+#include "liodas.h"
 
 // Called by libuv when the timer finished closing.
 static void timerCloseCallback(uv_handle_t* handle)
@@ -16,7 +16,7 @@ static void timerCloseCallback(uv_handle_t* handle)
 // Called by libuv when the timer has completed.
 static void timerCallback(uv_timer_t* handle)
 {
-  WrenHandle* fiber = (WrenHandle*)handle->data;
+  LiodasHandle* fiber = (LiodasHandle*)handle->data;
 
   // Tell libuv that we don't need the timer anymore.
   uv_close((uv_handle_t*)handle, timerCloseCallback);
@@ -25,10 +25,10 @@ static void timerCallback(uv_timer_t* handle)
   schedulerResume(fiber, false);
 }
 
-void timerStartTimer(WrenVM* vm)
+void timerStartTimer(LiodasVM* vm)
 {
-  int milliseconds = (int)wrenGetSlotDouble(vm, 1);
-  WrenHandle* fiber = wrenGetSlotHandle(vm, 2);
+  int milliseconds = (int)liodasGetSlotDouble(vm, 1);
+  LiodasHandle* fiber = liodasGetSlotHandle(vm, 2);
 
   // Store the fiber to resume when the timer completes.
   uv_timer_t* handle = (uv_timer_t*)malloc(sizeof(uv_timer_t));

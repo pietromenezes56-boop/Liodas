@@ -1,5 +1,5 @@
-#include "wren.h"
+#include "liodas.h"
 
-WrenForeignMethodFn foreignClassBindMethod(const char* signature);
+LiodasForeignMethodFn foreignClassBindMethod(const char* signature);
 void foreignClassBindClass(
-    const char* className, WrenForeignClassMethods* methods);
+    const char* className, LiodasForeignClassMethods* methods);
