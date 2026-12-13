@@ -94,6 +94,15 @@ BENCHMARK("map_string", r"""12799920000""")
 
 BENCHMARK("string_equals", r"""3000000""")
 
+BENCHMARK("string_join", r"""888889""")
+
+BENCHMARK("sort_nums", r"""250080551585""")
+
+BENCHMARK("json_codec", r"""liodas
+true""")
+
+BENCHMARK("string_builder", r"""1288889""")
+
 LANGUAGES = [
   ("liodas",           [os.path.join(LIODAS_BIN, 'liodas_test')], ".liodas"),
   ("dart",           ["fletch", "run"],                ".dart"),

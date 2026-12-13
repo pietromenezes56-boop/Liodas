@@ -68,12 +68,23 @@ build_plugin_cpp() {
     plugin/engine_cpp.cpp -o liodas_modules/engine_cpp/engine_cpp.so
 }
 
+build_test() {
+  mkdir -p "$OBJ/test"
+  echo "== liodas_test =="
+  for f in test/main.c test/test.c test/cli_stubs.c test/api/*.c; do
+    "$CC" $CFLAGS $INCS -I test -DLIODAS_TEST_BUILTIN_MODULES -c "$f" -o "$OBJ/test/$(basename "$f" .c).o"
+  done
+  "$CC" -o "$OUT/liodas_test" "$OBJ"/libuv/*.o "$OBJ"/vm/*.o "$OBJ"/cli/modules.o "$OBJ"/module/*.o "$OBJ"/test/*.o \
+    -lpthread -ldl -lrt -lm
+}
+
 case "${1:-all}" in
   all)       build_vm; build_plugin; build_plugin_cpp ;;
   vm)        build_vm ;;
   plugin)    build_plugin ;;
   plugincpp) build_plugin_cpp ;;
-  *)      echo "usage: $0 [all|vm|plugin|plugincpp]" >&2; exit 64 ;;
+  test)      build_vm; build_test ;;
+  *)      echo "usage: $0 [all|vm|plugin|plugincpp|test]" >&2; exit 64 ;;
 esac
 
 echo "Done. Run: $OUT/liodas demo/plugin.liodas"

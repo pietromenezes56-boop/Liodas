@@ -34,6 +34,8 @@ if not isfile(LIODAS_APP_WITH_EXT):
   print("In order to run the tests, you need to build Liodas first!")
   sys.exit(1)
 
+LIODAS_APP = LIODAS_APP_WITH_EXT
+
 # print("Liodas Test Directory - " + LIODAS_DIR)
 # print("Liodas Test App - " + LIODAS_APP)
 

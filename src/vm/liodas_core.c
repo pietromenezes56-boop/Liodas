@@ -424,13 +424,21 @@ DEF_PRIMITIVE(list_joinStrings)
   // their toString methods, so they can all be joined in one pass. Anything
   // else (instances with custom toString, etc.) falls back to the caller.
   size_t total = 0;
+  bool allStrings = true;
   char scratch[24];
   for (int i = 0; i < count; i++)
   {
+    if (!IS_STRING(elements[i])) allStrings = false;
     int len = joinElementLength(elements[i], scratch);
     if (len < 0) RETURN_VAL(NULL_VAL);
     total += (size_t)len;
   }
+
+  // Preserve the fallback's error behavior: when the list contains non-string
+  // elements and the separator isn't a string, the generic join raises
+  // "Right operand must be a string." An all-string list keeps the historical
+  // quirk of treating a non-string separator as empty.
+  if (!allStrings && !IS_STRING(args[1])) RETURN_VAL(NULL_VAL);
   if (count > 1) total += sepLen * (size_t)(count - 1);
 
   char* buffer = (char*)liodasReallocate(vm, NULL, 0, total == 0 ? 1 : total);
@@ -731,18 +739,25 @@ DEF_PRIMITIVE(map_remove)
   RETURN_VAL(liodasMapRemoveKey(vm, AS_MAP(args[0]), args[1]));
 }
 
-// Resolves a map iterator value to the slot it refers to. Returns true and
-// sets [isArray] when the iterator points into the array part.
+// Resolves a map iterator value to the slot it refers to. Iterators address
+// the virtual slot space `[0, arraySize + capacity)`: slots below arraySize
+// live in the array part, the rest index into the hash entries. Negative
+// indices count back from the end, like validateIndex. Returns true and sets
+// [isArray] when the iterator points into the array part.
 static bool mapIteratorSlot(LiodasVM* vm, ObjMap* map, Value iterator,
                             uint32_t* index, bool* isArray)
 {
   if (!validateInt(vm, iterator, "Iterator")) return false;
 
   double d = AS_NUM(iterator);
-  if (d < 0 || d >= 4294967295.0)
+  double total = (double)map->arraySize + (double)map->capacity;
+
+  // Negative indices count from the end.
+  if (d < 0) d += total;
+
+  if (d < 0 || d >= total || d >= 4294967295.0)
   {
-    vm->fiber->error = liodasNewStringLength(vm, "Invalid map iterator.",
-                                             sizeof("Invalid map iterator.") - 1);
+    vm->fiber->error = liodasStringFormat(vm, "$ out of bounds.", "Iterator");
     return false;
   }
 
@@ -755,12 +770,6 @@ static bool mapIteratorSlot(LiodasVM* vm, ObjMap* map, Value iterator,
 
   *index -= map->arraySize;
   *isArray = false;
-  if (*index >= map->capacity)
-  {
-    vm->fiber->error = liodasNewStringLength(vm, "Invalid map iterator.",
-                                             sizeof("Invalid map iterator.") - 1);
-    return false;
-  }
   return true;
 }
 

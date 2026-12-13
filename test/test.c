@@ -1,4 +1,5 @@
 #include "./test.h"
+#include "../cli/modules.h"
 
 //path helpers
 
@@ -389,9 +390,19 @@
     char* source = readFile(filePath->chars);
     pathFree(filePath);
 
+    if (source != NULL)
+    {
       result.source = source;
       result.onComplete = readModuleComplete;
-    return result;
+      return result;
+    }
+
+    // If we didn't find it on disk, it may be a module built into the CLI.
+    #ifdef LIODAS_TEST_BUILTIN_MODULES
+      return loadBuiltInModule(module);
+    #else
+      return result;
+    #endif
 
   }
 
