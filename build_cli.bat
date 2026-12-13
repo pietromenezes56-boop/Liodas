@@ -22,7 +22,7 @@ cl %CFLAGS% %INCS% /Foobj\vm\ src\vm\*.c src\optional\*.c || exit /b 1
 
 rem CLI + built-in modules + plugin loader
 cl %CFLAGS% %INCS% /Foobj\cli\ cli\main.c cli\vm.c cli\modules.c cli\path.c cli\plugin.c || exit /b 1
-cl %CFLAGS% %INCS% /Foobj\module\ module\io.c module\os.c module\scheduler.c module\timer.c module\repl.c module\worker.c || exit /b 1
+cl %CFLAGS% %INCS% /Foobj\module\ module\io.c module\json.c module\os.c module\scheduler.c module\timer.c module\repl.c module\worker.c || exit /b 1
 
 link /nologo /OUT:bin\liodas.exe obj\libuv\*.obj obj\vm\*.obj obj\cli\*.obj obj\module\*.obj ^
   msvcrt.lib imm32.lib winmm.lib version.lib wldap32.lib ws2_32.lib psapi.lib iphlpapi.lib userenv.lib advapi32.lib user32.lib ^

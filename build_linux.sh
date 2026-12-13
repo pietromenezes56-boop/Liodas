@@ -39,7 +39,7 @@ build_vm() {
 
   echo "== cli + modules =="
   for f in cli/main.c cli/vm.c cli/modules.c cli/path.c cli/plugin.c \
-           module/io.c module/os.c module/scheduler.c module/timer.c \
+           module/io.c module/json.c module/os.c module/scheduler.c module/timer.c \
            module/repl.c module/worker.c; do
     name=$(basename "$f" .c)
     case "$f" in cli/*) dir=cli ;; *) dir=module ;; esac

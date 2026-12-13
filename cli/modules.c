@@ -4,6 +4,7 @@
 #include "modules.h"
 
 #include "io.liodas.inc"
+#include "json.liodas.inc"
 #include "os.liodas.inc"
 #include "repl.liodas.inc"
 #include "scheduler.liodas.inc"
@@ -62,6 +63,8 @@ extern void workerSend(LiodasVM* vm);
 extern void workerRecv(LiodasVM* vm);
 extern void workerSendMessage(LiodasVM* vm);
 extern void workerRecvMessage(LiodasVM* vm);
+extern void jsonParse(LiodasVM* vm);
+extern void jsonStringify(LiodasVM* vm);
 
 // The maximum number of foreign methods a single class defines. Ideally, we
 // would use variable-length arrays for each class in the table below, but
@@ -175,6 +178,12 @@ static ModuleRegistry modules[] =
     END_CLASS
     CLASS(Stdout)
       STATIC_METHOD("flush()", stdoutFlush)
+    END_CLASS
+  END_MODULE
+  MODULE(json)
+    CLASS(Json)
+      STATIC_METHOD("parse(_)", jsonParse)
+      STATIC_METHOD("stringify(_)", jsonStringify)
     END_CLASS
   END_MODULE
   MODULE(os)
