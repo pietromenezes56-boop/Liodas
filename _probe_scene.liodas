@@ -1,0 +1,84 @@
+import "scene" for Engine
+
+var fails = 0
+var check = fn(name, cond) {
+  if (cond) {
+    System.print("ok   " + name)
+  } else {
+    System.print("FAIL " + name)
+    fails = fails + 1
+  }
+}
+
+Engine.reset()
+
+var parent = Engine.spawn("Floor", 0.0, 0.0, 0.0)
+var child = Engine.spawn("Player", 1.0, 2.0, 3.0)
+
+// findByName
+check.call("findByName.exists", Engine.findByName("Player") == child)
+check.call("findByName.missing", Engine.findByName("Nope") == 0)
+
+// getEntitiesByType
+var floors = Engine.getEntitiesByType("Floor")
+check.call("getEntitiesByType.count", floors.count == 1)
+check.call("getEntitiesByType.id", floors[0] == parent)
+
+// translate
+Engine.translate(child, 1.0, 1.0, 1.0)
+var pos = Engine.getPosition(child)
+check.call("translate", pos[0] == 2.0 && pos[1] == 3.0 && pos[2] == 4.0)
+
+// getWorldPosition (no parent)
+var wp = Engine.getWorldPosition(child)
+check.call("worldPos.noparent", wp[0] == 2.0 && wp[1] == 3.0 && wp[2] == 4.0)
+
+// getWorldPosition with a scaled parent
+Engine.setPosition(child, 1.0, 0.0, 0.0)
+Engine.setParent(child, parent)
+Engine.setPosition(parent, 10.0, 0.0, 0.0)
+Engine.setScale(parent, 2.0, 2.0, 2.0)
+var wp2 = Engine.getWorldPosition(child)
+check.call("worldPos.parent", wp2[0] == 12.0 && wp2[1] == 0.0 && wp2[2] == 0.0)
+
+// distance
+var a = Engine.spawn("A", 0.0, 0.0, 0.0)
+var b = Engine.spawn("B", 3.0, 4.0, 0.0)
+check.call("distance", Engine.distance(a, b) == 5.0)
+
+// lookAt -> yaw of 45 degrees toward (+x, +z)
+Engine.setPosition(a, 0.0, 0.0, 0.0)
+Engine.lookAt(a, 1.0, 0.0, 1.0)
+var eu = Engine.getEuler(a)
+check.call("lookAt.yaw", (eu[1] - 45.0).abs < 0.001)
+
+// overlapSphere (isolate: disable the other colliders)
+Engine.setCollider(parent, false)
+Engine.setCollider(child, false)
+Engine.setRadius(a, 1.0)
+Engine.setRadius(b, 1.0)
+Engine.setPosition(a, 0.0, 0.0, 0.0)
+Engine.setPosition(b, 1.0, 0.0, 0.0)
+var over = Engine.overlapSphere(a, 0.0)
+check.call("overlapSphere.hit", over.count == 1 && over[0] == b)
+Engine.setPosition(b, 100.0, 0.0, 0.0)
+var over2 = Engine.overlapSphere(a, 0.0)
+check.call("overlapSphere.miss", over2.count == 0)
+
+// timeScale
+Engine.setTimeScale(2.0)
+check.call("timeScale.get", Engine.timeScale == 2.0)
+Engine.setTimeScale(1.0)
+
+// pause / resume
+Engine.pause()
+check.call("pause", Engine.paused == true)
+Engine.resume()
+check.call("resume", Engine.paused == false)
+
+if (fails == 0) {
+  System.print("ALL TESTS PASSED")
+} else {
+  System.print("FAILURES")
+  System.print(fails)
+}

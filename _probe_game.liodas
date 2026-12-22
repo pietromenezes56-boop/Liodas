@@ -1,0 +1,184 @@
+import "math" for Vec2, Vec3, Vec4, Mat4, Quat, Transform, Math
+import "gamedev" for Aabb, Circle, Body, PhysicsWorld2D, SpatialHash,
+  Quadtree, Grid, AStar, Steering, Fsm, Easing, Tween, ValueNoise,
+  EventBus, Pool, Cooldown, Camera2D, TileMap, ParticleSystem2D, Snapshot
+
+var fails = 0
+var check = fn(name, cond) {
+  if (cond) {
+    System.print("ok   " + name)
+  } else {
+    System.print("FAIL " + name)
+    fails = fails + 1
+  }
+}
+
+System.print("== math ==")
+var a = Vec2.new(3, 4)
+check.call("vec2.length", a.length == 5)
+check.call("vec2.add", (a + Vec2.new(1, 1)) == Vec2.new(4, 5))
+check.call("vec2.scale", (a * 2) == Vec2.new(6, 8))
+check.call("vec2.div", (Vec2.new(4, 6) / 2) == Vec2.new(2, 3))
+check.call("vec2.eq", a == Vec2.new(3, 4))
+check.call("vec2.dot", a.dot(Vec2.new(1, 0)) == 3)
+check.call("vec2.fromAngle", Vec2.fromAngle(0) == Vec2.new(1, 0))
+check.call("vec2.static.up", Vec2.up == Vec2.new(0, 1))
+
+var v = Vec3.new(1, 2, 3)
+check.call("vec3.dot", v.dot(Vec3.new(4, 5, 6)) == 32)
+check.call("vec3.cross", Vec3.new(1, 0, 0).cross(Vec3.new(0, 1, 0)) == Vec3.new(0, 0, 1))
+check.call("vec3.len", Vec3.new(0, 3, 4).length == 5)
+check.call("vec3.normalized", (Vec3.new(0, 3, 4).normalized().length - 1).abs < 1e-9)
+
+var mv = Mat4.translation(1, 2, 3)
+check.call("mat4.translation", mv.transformPoint(Vec3.new(0, 0, 0)) == Vec3.new(1, 2, 3))
+check.call("mat4.mul.identity", (mv * Mat4.identity).transformPoint(Vec3.new(1, 1, 1)) == Vec3.new(2, 3, 4))
+
+var q = Quat.fromAxisAngle(Vec3.new(0, 0, 1), Math.PI / 2)
+var rp = q.rotate(Vec3.new(1, 0, 0))
+check.call("quat.rotate", rp.distance(Vec3.new(0, 1, 0)) < 1e-6)
+check.call("quat.slerp.end", Quat.identity.slerp(q, 1).rotate(Vec3.new(1, 0, 0)).distance(Vec3.new(0, 1, 0)) < 1e-6)
+
+var t = Transform.new()
+t.position = Vec3.new(0, 0, 5)
+check.call("transform.localToWorld", t.localToWorld(Vec3.new(1, 0, 0)) == Vec3.new(1, 0, 5))
+check.call("transform.worldToLocal", t.worldToLocal(Vec3.new(1, 0, 5)) == Vec3.new(1, 0, 0))
+
+check.call("math.clamp", Math.clamp(5, 0, 3) == 3)
+check.call("math.lerp", Math.lerp(0, 10, 0.25) == 2.5)
+check.call("math.smoothstep", (Math.smoothstep(0, 1, 0.5) - 0.5).abs < 1e-9)
+check.call("math.wrap", Math.wrap(0 - 1, 0, 10) == 9)
+check.call("math.sign", Math.sign(0 - 3) == 0 - 1)
+check.call("math.easing.bounds", Math.outBounce(1) - 1 < 1e-9)
+
+System.print("== gamedev ==")
+var box = Aabb.fromCenter(0, 0, 4, 2)
+check.call("aabb.fromCenter", box.width == 4 && box.height == 2)
+check.call("aabb.intersects", box.intersects(Aabb.new(1, 0, 2, 1)))
+var ov = Aabb.overlap(Aabb.new(0, 0, 2, 2), Aabb.new(1, 1, 3, 3))
+check.call("aabb.overlap", ov.minX == 1 && ov.minY == 1 && ov.maxX == 2 && ov.maxY == 2)
+check.call("circle.intersects", Circle.intersects(Circle.new(0, 0, 1), Circle.new(1, 0, 1)))
+check.call("circle.aabb", Circle.intersectsAabb(Circle.new(0, 0, 1), Aabb.new(0, 0, 5, 5)))
+
+var world = PhysicsWorld2D.new(0, -10)
+var b1 = world.add(Body.new(0, 5, 0.5, 1))
+var b2 = world.add(Body.new(0.2, 5, 0.5, 1))
+var i = 0
+while (i < 20) {
+  world.step(0.016)
+  i = i + 1
+}
+check.call("physics.falls", b1.y < 5)
+check.call("physics.separates", (b1.x - b2.x).abs > 0.5)
+
+var hash = SpatialHash.new(1)
+hash.insert(0, 0, 1, 1, "a")
+hash.insert(50, 50, 51, 51, "b")
+check.call("spatialhash.query", hash.query(0, 0, 2, 2).count == 1)
+
+var qt = Quadtree.new(0, 0, 100, 100, 2)
+qt.insert(10, 10, "x")
+qt.insert(20, 20, "y")
+qt.insert(30, 30, "z")
+check.call("quadtree.count", qt.count == 3)
+check.call("quadtree.query", qt.query(0, 0, 15, 15).count == 1)
+
+var grid = Grid.fromRows(["...", "...", "..."])
+var path = AStar.find(grid, 0, 0, 2, 2)
+check.call("astar.path", path != null && path.count == 5)
+check.call("astar.wall", AStar.find(Grid.fromRows(["#..", "..."]), 0, 0, 2, 0) == null)
+
+var seek = Steering.seek(0, 0, 10, 0, 5)
+check.call("steering.seek", seek[0] == 5 && seek[1] == 0)
+var flee = Steering.flee(0, 0, 10, 0, 5)
+check.call("steering.flee", flee[0] == 0 - 5)
+var arrived = Steering.arrive(9, 0, 10, 0, 8, 10)
+check.call("steering.arrive", arrived[0] > 0 && arrived[0] < 8 + 1e-9)
+
+var log = []
+var fsm = Fsm.new(null)
+fsm.addState("idle", fn(o) { log.add("idle") })
+fsm.addState("run", fn(o) { log.add("run") })
+fsm.addTransition("idle", "run", fn(o) { true })
+fsm.setState("idle")
+fsm.update(0.1)
+check.call("fsm.transition", fsm.state == "run" && log.count == 2)
+
+var tw = Tween.new(0, 10, 1)
+tw.update(0.5)
+check.call("tween.value", tw.value == 5)
+tw.update(0.6)
+check.call("tween.done", tw.done && tw.value == 10)
+
+var noise = ValueNoise.new(1)
+var n0 = noise.noise2(0.5, 0.5)
+var n1 = noise.noise2(0.5, 0.5)
+check.call("noise.deterministic", n0 == n1)
+check.call("noise.range", n0 >= 0 && n0 <= 1)
+check.call("noise.fbm.range", noise.fbm(1.2, 3.4, 4) >= 0 && noise.fbm(1.2, 3.4, 4) <= 1)
+
+var bus = EventBus.new()
+var total = 0
+var h = fn(a) { total = total + a }
+bus.on("hit", h)
+bus.emit("hit", 5)
+bus.emit("hit", 5)
+check.call("eventbus.emit", total == 10)
+bus.off("hit", h)
+bus.emit("hit", 5)
+check.call("eventbus.off", total == 10)
+
+var pool = Pool.new(fn() { [] })
+var o = pool.acquire()
+pool.release(o)
+check.call("pool.release", pool.size == 1)
+check.call("pool.acquire", pool.acquire() == o)
+
+var cd = Cooldown.new(1)
+cd.start()
+cd.update(0.5)
+check.call("cooldown.progress", !cd.ready && (cd.progress - 0.5).abs < 1e-9)
+cd.update(0.5)
+check.call("cooldown.ready", cd.ready)
+
+var cam = Camera2D.new(320, 240)
+cam.snapTo(0, 0)
+check.call("camera.worldToScreen", cam.worldToScreen(0, 0).count == 2)
+cam.follow(100, 0)
+var j = 0
+while (j < 100) {
+  cam.update(0.016)
+  j = j + 1
+}
+check.call("camera.follow", cam.x > 90)
+
+var tm = TileMap.new(["..#", "..."], ["."])
+check.call("tilemap.width", tm.width == 3)
+check.call("tilemap.walkable", tm.isWalkable(0, 0))
+check.call("tilemap.blocked", !tm.isWalkable(2, 0))
+check.call("tilemap.toGrid", tm.toGrid().isWalkable(1, 1))
+
+var ps = ParticleSystem2D.new(64)
+ps.emit(0, 0, 10, 1, 6.283185307179586, 1, 0)
+check.call("particles.emit", ps.count == 10)
+ps.update(0.5, 0 - 9.8)
+check.call("particles.update", ps.count > 0 && ps.count <= 10)
+ps.clear()
+check.call("particles.clear", ps.isEmpty)
+
+var data = {"hp": 100, "name": "hero", "items": [1, 2, 3], "alive": true, "pos": null}
+var enc = Snapshot.encode(data)
+var dec = Snapshot.decode(enc)
+check.call("snapshot.roundtrip.num", dec["hp"] == 100)
+check.call("snapshot.roundtrip.str", dec["name"] == "hero")
+check.call("snapshot.roundtrip.list", dec["items"].count == 3 && dec["items"][2] == 3)
+check.call("snapshot.roundtrip.bool", dec["alive"] == true)
+check.call("snapshot.roundtrip.null", dec["pos"] == null)
+check.call("snapshot.content", enc.contains("hero"))
+
+System.print("")
+if (fails == 0) {
+  System.print("ALL TESTS PASSED")
+} else {
+  System.print("%(fails) TEST(S) FAILED")
+}
